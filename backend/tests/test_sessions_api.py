@@ -1,102 +1,23 @@
 import logging
-import subprocess
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import httpx
-import imageio_ffmpeg
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from coach import conversation
 from coach.ai.llm import LLMError, LLMRefusal
-from coach.ai.schemas import CoachReply
 from coach.db import get_db  # noqa: F401
 from coach.main import create_app
 from coach.models import PracticeSession, Turn, User, utcnow
 from coach.providers import Providers, get_providers
 from tests.conftest import auth_headers
 from tests.fakes import FakeLLM, FakeSynthesizer, FakeTranscriber, MemoryStorage
-
-OPENING = "Bonjour, bienvenue à la banque. Que puis-je faire pour vous ?"
-
-
-def make_clip(path, seconds: int) -> bytes:
-    subprocess.run(
-        [
-            imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y",
-            "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}",
-            "-ac", "1", "-ar", "16000", "-c:a", "aac", "-b:a", "32k", str(path),
-        ],
-        check=True,
-    )  # fmt: skip
-    return path.read_bytes()
-
-
-@pytest.fixture(scope="session")
-def clip(tmp_path_factory) -> bytes:
-    return make_clip(tmp_path_factory.mktemp("clips") / "short.m4a", 2)
-
-
-@pytest.fixture(scope="session")
-def long_clip(tmp_path_factory) -> bytes:
-    data = make_clip(tmp_path_factory.mktemp("clips") / "long.m4a", 61)
-    assert len(data) < 1_000_000
-    return data
-
-
-@pytest.fixture
-def providers(settings) -> Providers:
-    return Providers(
-        transcriber=FakeTranscriber(["Je voudrais ouvrir un compte."] * 50),
-        synthesizer=FakeSynthesizer(),
-        llm=FakeLLM(
-            coach=CoachReply(reply="Avez-vous une pièce d'identité ?", scenario_complete=False)
-        ),
-        storage=MemoryStorage(),
-        settings=settings,
-    )
-
-
-@pytest.fixture
-def client(client, app, providers):
-    app.dependency_overrides[get_providers] = lambda: providers
-    return client
-
-
-def start(client, user) -> dict:
-    r = client.post("/sessions", json={"scenario_id": "fr_bank"}, headers=auth_headers(user))
-    assert r.status_code == 200, r.text
-    return r.json()
-
-
-def post_turn(client, user, session_id, audio, client_turn_id=None):
-    return client.post(
-        f"/sessions/{session_id}/turns",
-        data={"client_turn_id": str(client_turn_id or uuid.uuid4())},
-        files={"audio": ("clip.m4a", audio, "audio/mp4")},
-        headers=auth_headers(user),
-    )
-
-
-def count_turns(db, session_id) -> int:
-    return len(db.scalars(select(Turn).where(Turn.session_id == uuid.UUID(session_id))).all())
-
-
-def assert_nothing_stored(db, providers, session_id, turns_before=1, cost_before=None):
-    """A failed turn leaves no turn, no cost and no learner/coach audio behind."""
-    assert count_turns(db, session_id) == turns_before
-    assert set(providers.storage.objects) == {f"sessions/{session_id}/0-coach.mp3"}
-    if cost_before is not None:
-        db.expire_all()
-        session = db.get(PracticeSession, uuid.UUID(session_id))
-        assert float(session.ai_cost_usd) == pytest.approx(
-            cost_before, abs=1e-5
-        )  # column keeps 5 decimals
+from tests.helpers import OPENING, assert_nothing_stored, count_turns, post_turn, start
 
 
 def test_list_scenarios(client, user):

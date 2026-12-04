@@ -1,19 +1,24 @@
 import os
+import subprocess
 import uuid
 from collections.abc import Iterator
 
+import imageio_ffmpeg
 import pytest
 from dotenv import dotenv_values
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from coach.ai.schemas import CoachReply
 from coach.auth import create_token
 from coach.config import Settings
 from coach.content import seed_scenarios
 from coach.db import Base, get_db
 from coach.main import create_app
 from coach.models import User, utcnow
+from coach.providers import Providers, get_providers
+from tests.fakes import FakeLLM, FakeSynthesizer, FakeTranscriber, MemoryStorage
 
 _env = dotenv_values(".env")
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or _env.get(
@@ -82,8 +87,46 @@ def app(settings, db):
     return app
 
 
+def make_clip(path, seconds: int) -> bytes:
+    subprocess.run(
+        [
+            imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}",
+            "-ac", "1", "-ar", "16000", "-c:a", "aac", "-b:a", "32k", str(path),
+        ],
+        check=True,
+    )  # fmt: skip
+    return path.read_bytes()
+
+
+@pytest.fixture(scope="session")
+def clip(tmp_path_factory) -> bytes:
+    return make_clip(tmp_path_factory.mktemp("clips") / "short.m4a", 2)
+
+
+@pytest.fixture(scope="session")
+def long_clip(tmp_path_factory) -> bytes:
+    data = make_clip(tmp_path_factory.mktemp("clips") / "long.m4a", 61)
+    assert len(data) < 1_000_000
+    return data
+
+
 @pytest.fixture
-def client(app) -> TestClient:
+def providers(settings) -> Providers:
+    return Providers(
+        transcriber=FakeTranscriber(["Je voudrais ouvrir un compte."] * 50),
+        synthesizer=FakeSynthesizer(),
+        llm=FakeLLM(
+            coach=CoachReply(reply="Avez-vous une pièce d'identité ?", scenario_complete=False)
+        ),
+        storage=MemoryStorage(),
+        settings=settings,
+    )
+
+
+@pytest.fixture
+def client(app, providers) -> TestClient:
+    app.dependency_overrides[get_providers] = lambda: providers
     return TestClient(app)
 
 

@@ -1,4 +1,3 @@
-# ruff: noqa: F811  (pytest fixtures imported from test_sessions_api)
 import uuid
 
 import pytest
@@ -6,16 +5,7 @@ import pytest
 from coach.ai.llm import LLMError
 from coach.models import PracticeSession
 from tests.conftest import auth_headers
-from tests.test_sessions_api import (  # noqa: F401  (fixtures)
-    assert_nothing_stored,
-    client,
-    clip,
-    count_turns,
-    long_clip,
-    post_turn,
-    providers,
-    start,
-)
+from tests.helpers import assert_nothing_stored, count_turns, post_turn, start
 
 
 def post_help(client, user, sid, *, text=None, audio=None, client_turn_id=None):
