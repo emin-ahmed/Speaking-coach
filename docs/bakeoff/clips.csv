@@ -1,0 +1,6 @@
+# Columns: file, locale, verbatim_reference, has_mistake. Lines starting with # are ignored.
+# verbatim_reference is exactly what you said, mistakes included.
+# fr_01.m4a,fr-FR,"Bonjour, je voudrais ouvrir un compte.",false
+# fr_02.m4a,fr-FR,"Je veux ouvrir un compte hier.",true
+# en_01.m4a,en-US,"I would like to book a table for two.",false
+file,locale,verbatim_reference,has_mistake

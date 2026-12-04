@@ -1,0 +1,12 @@
+# Sample transcripts for --llm mode (feedback). Copy to llm_transcripts.yaml and add 3.
+# The learner turns below contain deliberate mistakes so you can check the corrections.
+- language: fr
+  scenario_title: "A la banque"
+  scenario_goal: "Ouvrir un compte bancaire"
+  turns:
+    - {speaker: coach, kind: coach, text: "Bonjour, que puis-je faire pour vous ?"}
+    - {speaker: learner, kind: practice, text: "Bonjour, je veux ouvrir un compte hier."}
+    - {speaker: coach, kind: coach, text: "Très bien. Avez-vous une pièce d'identité ?"}
+    - {speaker: learner, kind: practice, text: "Oui, j'ai mon passeport et un facture."}
+    - {speaker: coach, kind: coach, text: "Parfait. Quel type de compte souhaitez-vous ?"}
+    - {speaker: learner, kind: practice, text: "Je voudrais un compte courant, s'il vous plaît."}

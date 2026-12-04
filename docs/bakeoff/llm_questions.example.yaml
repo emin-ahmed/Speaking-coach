@@ -1,0 +1,5 @@
+# Help questions for --llm mode: a plain YAML list of strings.
+# Only Emin writes the Arabic/Hassaniya questions (about 10, not in hassaniya_examples.yaml).
+# Copy this file to llm_questions.yaml and fill it in. Example shape:
+#   - "<question as a learner would type or say it>"
+[]
