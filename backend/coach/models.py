@@ -7,6 +7,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -95,6 +96,11 @@ class Turn(Base):
 
 class Mistake(Base):
     __tablename__ = "mistakes"
+    __table_args__ = (
+        Index(
+            "uq_mistakes_user_language_normalized", "user_id", "language", "normalized", unique=True
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

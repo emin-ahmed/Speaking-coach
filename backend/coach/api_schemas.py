@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from coach.models import PracticeSession, Turn
+from coach.models import Mistake, PracticeSession, Turn
 from coach.storage import Storage
 
 
@@ -137,4 +137,49 @@ def feedback_out(session: PracticeSession, storage: Storage) -> FeedbackOut:
             for c in data.get("corrections", [])
         ],
         new_words=data.get("new_words", []),
+    )
+
+
+class MistakeOut(BaseModel):
+    id: uuid.UUID
+    original: str | None
+    corrected: str
+    explanation: str | None
+    category: str
+    source: str
+    status: str
+    due_at: datetime | None
+    audio_url: str | None
+    session_id: uuid.UUID | None
+
+
+class MistakeList(BaseModel):
+    items: list[MistakeOut]
+
+
+class ReviewResultOut(BaseModel):
+    said: str
+    correct: bool
+    status: str
+    due_at: datetime | None
+    pronunciation: Pronunciation | None
+
+
+class ReviewSummary(BaseModel):
+    due_count: int
+    minutes: int
+
+
+def mistake_out(m: Mistake, storage: Storage) -> MistakeOut:
+    return MistakeOut(
+        id=m.id,
+        original=m.original,
+        corrected=m.corrected,
+        explanation=m.explanation,
+        category=m.category,
+        source=m.source,
+        status=m.status,
+        due_at=m.due_at,
+        audio_url=storage.url(m.audio_key) if m.audio_key else None,
+        session_id=m.session_id,
     )

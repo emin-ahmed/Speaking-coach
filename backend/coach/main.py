@@ -8,7 +8,7 @@ from coach.config import Settings
 from coach.content import seed_scenarios
 from coach.db import get_db, session_factory
 from coach.errors import register_error_handlers
-from coach.routers import me, scenarios, sessions
+from coach.routers import me, mistakes, reviews, scenarios, sessions
 from coach.storage import S3Storage
 
 log = logging.getLogger("coach")
@@ -39,6 +39,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(me.router)
     app.include_router(scenarios.router)
     app.include_router(sessions.router)
+    app.include_router(mistakes.router)
+    app.include_router(reviews.router)
     if settings.dev_auth:
         app.include_router(dev_router)
     return app

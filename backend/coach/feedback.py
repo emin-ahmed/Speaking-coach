@@ -8,8 +8,9 @@ from coach.ai.schemas import Correction, Feedback
 from coach.conversation import build_context, list_turns, lock_session
 from coach.costs import add_cost, tts_cost
 from coach.models import Mistake, PracticeSession, Turn
+from coach.notebook import upsert_mistake
 from coach.providers import LOCALES, Providers
-from coach.review import new_review_state, normalize
+from coach.review import normalize
 
 log = logging.getLogger("coach.feedback")
 
@@ -57,7 +58,6 @@ def save_corrections(
     """One notebook entry per (user, language, normalized text); returns mistakes aligned with
     the cleaned corrections. `audio_keys` is aligned with the *cleaned* list (see _clean)."""
     items = _clean(corrections)
-    existing = _existing(db, session, [n for _, n in items])
     learner_turns = {
         t.idx: t
         for t in list_turns(db, session.id)
@@ -65,31 +65,22 @@ def save_corrections(
     }
     now = datetime.now(UTC)
     saved = []
-    for (c, norm), key in zip(items, audio_keys, strict=True):
-        m = existing.get(norm)
-        if m is None:
-            turn = learner_turns.get(c.turn_index)
-            m = Mistake(
-                user_id=session.user_id,
-                session_id=session.id,
-                turn_id=turn.id if turn else None,
-                language=session.language,
-                original=c.original,
-                corrected=c.corrected.strip(),
-                normalized=norm,
-                explanation=c.reason,
-                category=c.category,
-                source="auto",
-                audio_key=key,
-                **new_review_state(now),
-            )
-            db.add(m)
-        else:
-            if m.status == "mastered":
-                for k, v in new_review_state(now).items():
-                    setattr(m, k, v)
-            if m.audio_key is None and key:
-                m.audio_key = key
+    for (c, _), key in zip(items, audio_keys, strict=True):
+        turn = learner_turns.get(c.turn_index)
+        m, _created = upsert_mistake(
+            db,
+            session.user_id,
+            session.language,
+            c.corrected,
+            now=now,
+            audio_key=key,
+            session_id=session.id,
+            turn_id=turn.id if turn else None,
+            original=c.original,
+            explanation=c.reason,
+            category=c.category,
+            source="auto",
+        )
         saved.append(m)
     db.flush()
     return saved
