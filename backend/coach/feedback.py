@@ -13,6 +13,9 @@ from coach.review import new_review_state, normalize
 
 log = logging.getLogger("coach.feedback")
 
+MAX_CORRECTIONS = 5
+MAX_NEW_WORDS = 5
+
 
 def _clean(corrections: list[Correction]) -> list[tuple[Correction, str]]:
     """Drop empty corrections and duplicates within the batch; pair each with its normalized form."""
@@ -109,23 +112,29 @@ def compute_scores(turns: list[Turn], feedback: Feedback | None) -> dict:
     }
 
 
-def _generate(db: Session, session: PracticeSession, p: Providers) -> list[str]:
-    """Do the work and stage it on `session`; returns storage keys written (for cleanup)."""
+def _generate(db: Session, session: PracticeSession, p: Providers, state: dict) -> None:
+    """Do the work and stage it on `session`.
+
+    `state` is filled as we go so the caller can clean up after a mid-way failure:
+    state["written"] = storage keys put so far, state["cost"] = USD spent so far.
+    """
     turns = list_turns(db, session.id)
     practice = [t for t in turns if t.speaker == "learner" and t.kind == "practice"]
     if not practice:
         session.scores = compute_scores(turns, None)
         session.feedback = {"corrections": [], "new_words": []}
         session.status = "feedback_ready"
-        return []
+        return
 
     result = p.llm.feedback(build_context(session, turns))
+    state["cost"] = result.cost_usd
     fb = result.value
-    items = _clean(fb.corrections)
+    new_words = fb.new_words[:MAX_NEW_WORDS]
+    fb = Feedback(corrections=fb.corrections, new_words=new_words)
+    items = _clean(fb.corrections)[:MAX_CORRECTIONS]
     existing = _existing(db, session, [n for _, n in items])
     keys: list[str | None] = []
-    written: list[str] = []
-    cost = result.cost_usd
+    written = state["written"]
     for n, (c, norm) in enumerate(items):
         old = existing.get(norm)
         if old is not None and old.audio_key:
@@ -136,7 +145,7 @@ def _generate(db: Session, session: PracticeSession, p: Providers) -> list[str]:
         key = f"sessions/{session.id}/fix-{n}.mp3"
         p.storage.put(key, mp3, "audio/mpeg")
         written.append(key)
-        cost += tts_cost(len(text), p.settings)
+        state["cost"] += tts_cost(len(text), p.settings)
         keys.append(key)
     mistakes = save_corrections(db, session, [c for c, _ in items], keys)
     session.feedback = {
@@ -154,9 +163,8 @@ def _generate(db: Session, session: PracticeSession, p: Providers) -> list[str]:
         "new_words": fb.new_words,
     }
     session.scores = compute_scores(turns, fb)
-    add_cost(session, cost, p.settings)
+    add_cost(session, state["cost"], p.settings)
     session.status = "feedback_ready"
-    return written
 
 
 def generate_feedback(db: Session, session: PracticeSession, p: Providers) -> None:
@@ -165,16 +173,21 @@ def generate_feedback(db: Session, session: PracticeSession, p: Providers) -> No
     if session.status not in ("ended", "feedback_failed"):
         return  # already done (or never ended): nothing to generate
     sid = session.id
-    written: list[str] = []
+    state: dict = {"written": [], "cost": 0.0}
     try:
-        written = _generate(db, session, p)
+        _generate(db, session, p, state)
         db.commit()
     except Exception:
-        log.warning("feedback generation failed for session %s", sid, exc_info=True)
+        log.warning(
+            "feedback generation failed for session %s (LLM+TTS cost not saved: %.5f USD)",
+            sid,
+            state["cost"],
+            exc_info=True,
+        )
         db.rollback()
-        if written:
+        if state["written"]:
             try:
-                p.storage.delete(written)
+                p.storage.delete(state["written"])
             except Exception:
                 log.warning("could not clean up fix audio for session %s", sid, exc_info=True)
         failed = lock_session(db, sid)

@@ -15,12 +15,12 @@ from tests.conftest import auth_headers
 from tests.helpers import post_turn, start
 
 
-def corr(n=1, corrected="Je voudrais un café.", turn_index=1, original="Je veux café"):
+def corr(corrected="Je voudrais un café.", turn_index=1, original="Je veux café", reason="شرح"):
     return Correction(
         turn_index=turn_index,
         original=original,
         corrected=corrected,
-        reason="شرح",
+        reason=reason,
         category="grammar",
     )
 
@@ -188,6 +188,7 @@ def test_tts_failure_saves_nothing(client, user, clip, providers, db):
     r = end(client, user, sid)
     assert r.json()["status"] == "feedback_failed"
     assert mistakes(db, user) == []
+    assert not [k for k in providers.storage.objects if "fix-" in k]  # fix-0 was cleaned up
     db.refresh(s)
     assert s.feedback is None and s.scores is None
     assert float(s.ai_cost_usd) == pytest.approx(cost_before, abs=1e-5)
@@ -218,11 +219,18 @@ def test_duplicates_within_one_batch_make_one_mistake(client, user, clip, provid
     sid = played(client, user, clip)
     set_feedback(
         providers,
-        [corr(corrected="Bonjour."), corr(corrected="bonjour"), corr(corrected="Merci.")],
+        [
+            corr(corrected="Bonjour.", reason="premier"),
+            corr(corrected="bonjour", reason="second"),
+            corr(corrected="Merci."),
+        ],
     )
     body = end(client, user, sid).json()
     assert len(mistakes(db, user)) == 2
-    assert len(body["corrections"]) == 2
+    assert [c["corrected"] for c in body["corrections"]] == ["Bonjour.", "Merci."]
+    assert body["corrections"][0]["reason"] == "premier"
+    ms = {m.corrected: m for m in mistakes(db, user)}
+    assert ms["Bonjour."].explanation == "premier"
 
 
 def test_mastered_duplicate_reopens(client, user, clip, providers, db):
@@ -397,3 +405,25 @@ def test_feedback_endpoints_are_owner_only(client, user, clip, providers, db):
     for method, path in (("post", "end"), ("get", "feedback"), ("post", "feedback")):
         r = getattr(client, method)(f"/sessions/{sid}/{path}", headers=auth_headers(other))
         assert r.status_code == 404
+
+
+def test_corrections_and_new_words_capped_at_five(client, user, clip, providers, db):
+    sid = played(client, user, clip)
+    set_feedback(
+        providers,
+        [corr(corrected="Un."), corr(corrected="un")]  # duplicate must not use up a slot
+        + [corr(corrected=f"Phrase {n}.") for n in range(2, 8)],
+        [f"w{n}" for n in range(9)],
+    )
+    body = end(client, user, sid).json()
+    assert len(body["corrections"]) == 5 and len(mistakes(db, user)) == 5
+    assert [c["corrected"] for c in body["corrections"]][:2] == ["Un.", "Phrase 2."]
+    fix_texts = {
+        c["text"]
+        for c in providers.synthesizer.calls
+        if "Phrase" in c["text"] or c["text"] == "Un."
+    }
+    assert len(fix_texts) == 5  # exactly 5 TTS calls for corrections, none for the 6th and 7th
+    assert len([k for k in providers.storage.objects if "fix-" in k]) == 5
+    assert body["new_words"] == ["w0", "w1", "w2", "w3", "w4"]
+    assert body["scores"]["new_words"] == 5
