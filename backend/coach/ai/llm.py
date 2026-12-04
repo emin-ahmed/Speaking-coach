@@ -23,7 +23,11 @@ class LLMResult[T]:
     cost_usd: float
 
 
-class LLMRefusal(Exception):
+class LLMError(Exception):
+    """Any model failure: refusal, truncated or empty output."""
+
+
+class LLMRefusal(LLMError):
     pass
 
 
@@ -98,6 +102,10 @@ class ClaudeLLM:
         )
         if response.stop_reason == "refusal":
             raise LLMRefusal(f"{model} refused the request")
+        if response.stop_reason == "max_tokens":
+            raise LLMError(f"{model} output truncated (max_tokens)")
+        if response.parsed_output is None:
+            raise LLMError(f"{model} returned no parsable output")
         billed = response.model if response.model in MODEL_PRICES else model
         return response.parsed_output, llm_cost(billed, response.usage)
 

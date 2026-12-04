@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from coach.ai.context import ConversationContext, TurnView
-from coach.ai.llm import ClaudeLLM, LLMRefusal
+from coach.ai.llm import ClaudeLLM, LLMError, LLMRefusal
 from coach.ai.schemas import CoachReply, Correction, Feedback, HelpReply, Hint, PhraseGloss
 from tests.conftest import make_settings
 
@@ -106,6 +106,24 @@ def test_feedback_truncated_to_five():
     client, _ = stub_client(Feedback(corrections=corr, new_words=[f"w{i}" for i in range(9)]))
     r = ClaudeLLM(make_settings(), client=client).feedback(ctx())
     assert len(r.value.corrections) == 5 and len(r.value.new_words) == 5
+
+
+def test_refusal_is_an_llm_error():
+    assert issubclass(LLMRefusal, LLMError)
+
+
+def test_max_tokens_raises_llm_error():
+    client, _ = stub_client(Feedback(corrections=[], new_words=[]), stop_reason="max_tokens")
+    with pytest.raises(LLMError) as e:
+        ClaudeLLM(make_settings(), client=client).feedback(ctx())
+    assert not isinstance(e.value, LLMRefusal)
+
+
+def test_missing_parsed_output_raises_llm_error():
+    client, _ = stub_client(None)
+    with pytest.raises(LLMError) as e:
+        ClaudeLLM(make_settings(), client=client).coach_reply(ctx())
+    assert not isinstance(e.value, LLMRefusal)
 
 
 @pytest.mark.live

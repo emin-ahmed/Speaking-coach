@@ -38,10 +38,13 @@ class MemoryStorage:
 class FakeLLM:
     """Configurable LLM stand-in; records (method, args) in `calls`."""
 
-    def __init__(self, coach=None, help=None, hint=None, feedback=None, gloss=None, cost=0.001):
+    def __init__(
+        self, coach=None, help=None, hint=None, feedback=None, gloss=None, cost=0.001, raise_on=None
+    ):
         from coach.ai.schemas import CoachReply, Feedback, HelpReply, Hint, PhraseGloss
 
         self.cost = cost
+        self.raise_on: dict[str, Exception] = dict(raise_on or {})  # method name -> error
         self.values = {
             "coach_reply": coach or CoachReply(reply="Bonjour !", scenario_complete=False),
             "help_reply": help
@@ -56,6 +59,8 @@ class FakeLLM:
         from coach.ai.llm import LLMResult
 
         self.calls.append((name, *args))
+        if name in self.raise_on:
+            raise self.raise_on[name]
         value = self.values[name]
         if isinstance(value, Exception):
             raise value
