@@ -1,0 +1,12 @@
+id: fr_bank
+language: fr
+title: "À la banque"
+goal: "Ouvrir un compte bancaire ou se renseigner sur un virement."
+level_min: A1
+level_max: B2
+opening_line: "Bonjour, bienvenue à la banque. Que puis-je faire pour vous ?"
+coach_instructions: >-
+  Tu joues un employé de banque (guichetier) poli et patient. Le client veut ouvrir
+  un compte ou se renseigner sur un virement. Demande une pièce d'identité et
+  l'objet de la demande, une question à la fois. Reste dans le rôle, avec des phrases
+  courtes adaptées au niveau de l'apprenant. Termine la scène quand la demande est réglée.

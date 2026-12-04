@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from coach.auth import create_token
 from coach.config import Settings
+from coach.content import seed_scenarios
 from coach.db import Base, get_db
 from coach.main import create_app
 from coach.models import User, utcnow
@@ -38,6 +39,7 @@ def make_settings(**overrides) -> Settings:
         "session_max_seconds": 600,
         "session_max_learner_turns": 40,
         "session_cost_cap_usd": 0.30,
+        "s3_ensure_bucket": False,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)
@@ -51,6 +53,8 @@ def engine():
         raise RuntimeError(f"refusing to drop tables in non-test database {dbname!r}")
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    with Session(engine) as seed_db:
+        seed_scenarios(seed_db)
     yield engine
     engine.dispose()
 

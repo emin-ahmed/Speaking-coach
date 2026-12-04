@@ -18,12 +18,25 @@ STT_URL = (
 TTS_URL = "https://westeurope.tts.speech.microsoft.com/cognitiveservices/v1"
 
 
+def make_wav(seconds: float) -> bytes:
+    n = int(32000 * seconds)
+    return (
+        b"RIFF"
+        + struct.pack("<I", 36 + n)
+        + b"WAVEfmt "
+        + struct.pack("<IHHIIHH", 16, 1, 1, 16000, 32000, 2, 16)
+        + b"data"
+        + struct.pack("<I", n)
+        + b"\0" * n
+    )
+
+
 @respx.mock
 def test_azure_transcriber_parses_detailed_result():
     route = respx.post(STT_URL).respond(
         json={
             "RecognitionStatus": "Success",
-            "Duration": 20_000_000,
+            "Duration": 5_000_000,
             "NBest": [
                 {
                     "Display": "Bonjour, je voudrais un café.",
@@ -33,7 +46,8 @@ def test_azure_transcriber_parses_detailed_result():
             ],
         }
     )
-    t = AzureTranscriber(make_settings()).transcribe(b"RIFFxxxx", "fr-FR", "bonjour")
+    t = AzureTranscriber(make_settings()).transcribe(make_wav(2.0), "fr-FR", "bonjour")
+    assert t.audio_seconds == pytest.approx(2.0)  # clip length, not the response Duration
     assert t.text == "Bonjour, je voudrais un café."
     assert t.pronunciation.accuracy == 82 and t.pronunciation.fluency == 70
     req = route.calls.last.request
@@ -46,7 +60,7 @@ def test_azure_transcriber_parses_detailed_result():
 @respx.mock
 def test_azure_transcriber_nomatch_returns_empty():
     respx.post(STT_URL).respond(json={"RecognitionStatus": "NoMatch"})
-    t = AzureTranscriber(make_settings()).transcribe(b"RIFFxxxx", "fr-FR")
+    t = AzureTranscriber(make_settings()).transcribe(make_wav(1.0), "fr-FR")
     assert t.text == "" and t.pronunciation is None
 
 
@@ -55,7 +69,7 @@ def test_azure_transcriber_without_scores_has_no_pronunciation():
     respx.post(STT_URL).respond(
         json={"RecognitionStatus": "Success", "NBest": [{"Display": "Salut."}]}
     )
-    t = AzureTranscriber(make_settings()).transcribe(b"RIFFxxxx", "fr-FR")
+    t = AzureTranscriber(make_settings()).transcribe(make_wav(1.0), "fr-FR")
     assert t.text == "Salut." and t.pronunciation is None
 
 
@@ -96,21 +110,45 @@ def test_openai_transcriber_uses_stub_client():
             return SimpleNamespace(text="hello there")
 
     client = SimpleNamespace(audio=SimpleNamespace(transcriptions=Transcriptions()))
-    wav = (
-        b"RIFF"
-        + struct.pack("<I", 36 + 32000)
-        + b"WAVEfmt "
-        + struct.pack("<IHHIIHH", 16, 1, 1, 16000, 32000, 2, 16)
-        + b"data"
-        + struct.pack("<I", 32000)
-        + b"\0" * 32000
-    )
+    wav = make_wav(1.0)
     t = OpenAITranscriber(make_settings(), client=client).transcribe(wav, "en-US")
     assert t.text == "hello there" and t.pronunciation is None
     assert t.audio_seconds == pytest.approx(1.0)
     assert calls[0]["model"] == "gpt-4o-transcribe"
     assert calls[0]["language"] == "en"
     assert "Keep grammar mistakes" in calls[0]["prompt"]
+
+
+def _s3_with_head_error(code: str):
+    from botocore.exceptions import ClientError
+
+    calls = []
+
+    class Client:
+        def head_bucket(self, **kw):
+            raise ClientError({"Error": {"Code": code}}, "HeadBucket")
+
+        def create_bucket(self, **kw):
+            calls.append(kw)
+
+    storage = S3Storage(make_settings())
+    storage._client = Client()
+    return storage, calls
+
+
+def test_ensure_bucket_creates_only_when_missing():
+    storage, calls = _s3_with_head_error("404")
+    storage.ensure_bucket()
+    assert calls == [{"Bucket": "coach-test"}]
+
+
+def test_ensure_bucket_reraises_other_errors():
+    from botocore.exceptions import ClientError
+
+    storage, calls = _s3_with_head_error("403")
+    with pytest.raises(ClientError):
+        storage.ensure_bucket()
+    assert calls == []
 
 
 @pytest.mark.integration

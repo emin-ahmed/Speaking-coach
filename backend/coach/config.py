@@ -35,3 +35,5 @@ class Settings(BaseSettings):
     session_max_seconds: int = 600
     session_max_learner_turns: int = 40
     session_cost_cap_usd: float = 0.30
+
+    s3_ensure_bucket: bool = True

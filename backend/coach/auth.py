@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from coach.api_schemas import UserOut
 from coach.config import Settings
 from coach.db import get_db
 from coach.models import User
@@ -46,9 +47,10 @@ dev_router = APIRouter(prefix="/dev", tags=["dev"])
 
 @dev_router.post("/login")
 def dev_login(db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
-    from coach.routers.me import user_out
-
     user = User()
     db.add(user)
     db.commit()
-    return {"token": create_token(user.id, settings.jwt_secret), "user": user_out(user)}
+    return {
+        "token": create_token(user.id, settings.jwt_secret),
+        "user": UserOut.model_validate(user),
+    }

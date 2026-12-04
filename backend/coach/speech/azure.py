@@ -5,6 +5,7 @@ from xml.sax.saxutils import escape
 import httpx
 
 from coach.config import Settings
+from coach.speech.audio import wav_seconds
 from coach.speech.types import PronunciationScores, Transcript
 
 TIMEOUT = 30.0
@@ -42,7 +43,7 @@ class AzureTranscriber:
         )
         r.raise_for_status()
         data = r.json()
-        seconds = data.get("Duration", 0) / 10_000_000
+        seconds = wav_seconds(wav16k)  # clip length (what STT bills), not recognized speech
         if data.get("RecognitionStatus") in NO_SPEECH or not data.get("NBest"):
             return Transcript(text="", audio_seconds=seconds, pronunciation=None)
         best = data["NBest"][0]
