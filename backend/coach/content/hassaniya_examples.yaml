@@ -1,0 +1,8 @@
+# Hassaniya help examples, written and checked by a native speaker (the owner).
+# This file is a YAML list; every item has these keys:
+#   - question:       the learner's question, as they would ask it (string)
+#     answer:         the explanation in Arabic script, Hassaniya register (string)
+#     phrase_to_try:  the phrase in the target language the learner should say (string)
+#     reviewed:       true once a native speaker has checked it, false otherwise (bool)
+# Items with reviewed: false log a startup warning and must not ship to real users.
+[]

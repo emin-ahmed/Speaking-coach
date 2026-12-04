@@ -33,3 +33,45 @@ class MemoryStorage:
     def delete(self, keys: list[str]) -> None:
         for k in keys:
             self.objects.pop(k, None)
+
+
+class FakeLLM:
+    """Configurable LLM stand-in; records (method, args) in `calls`."""
+
+    def __init__(self, coach=None, help=None, hint=None, feedback=None, gloss=None, cost=0.001):
+        from coach.ai.schemas import CoachReply, Feedback, HelpReply, Hint, PhraseGloss
+
+        self.cost = cost
+        self.values = {
+            "coach_reply": coach or CoachReply(reply="Bonjour !", scenario_complete=False),
+            "help_reply": help
+            or HelpReply(explanation="شرح", phrase_to_try="Bonjour", invite="Dites : Bonjour"),
+            "hint": hint or Hint(hint="Je voudrais", gloss="أريد"),
+            "feedback": feedback or Feedback(corrections=[], new_words=[]),
+            "gloss": gloss or PhraseGloss(gloss="مرحبا"),
+        }
+        self.calls: list[tuple] = []
+
+    def _result(self, name, *args):
+        from coach.ai.llm import LLMResult
+
+        self.calls.append((name, *args))
+        value = self.values[name]
+        if isinstance(value, Exception):
+            raise value
+        return LLMResult(value, self.cost)
+
+    def coach_reply(self, ctx):
+        return self._result("coach_reply", ctx)
+
+    def help_reply(self, ctx, question):
+        return self._result("help_reply", ctx, question)
+
+    def hint(self, ctx):
+        return self._result("hint", ctx)
+
+    def feedback(self, ctx):
+        return self._result("feedback", ctx)
+
+    def gloss(self, phrase, language):
+        return self._result("gloss", phrase, language)

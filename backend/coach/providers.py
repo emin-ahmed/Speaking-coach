@@ -1,8 +1,8 @@
 from dataclasses import dataclass
-from typing import Any
 
 from fastapi import Depends, Request
 
+from coach.ai.llm import LLM, ClaudeLLM
 from coach.auth import get_settings
 from coach.config import Settings
 from coach.speech.azure import AzureSynthesizer, AzureTranscriber
@@ -17,7 +17,7 @@ LOCALES = {"fr": "fr-FR", "en": "en-US"}
 class Providers:
     transcriber: Transcriber
     synthesizer: Synthesizer
-    llm: Any  # wired in Task 3
+    llm: LLM
     storage: Storage
     settings: Settings
 
@@ -33,7 +33,7 @@ def get_providers(request: Request, settings: Settings = Depends(get_settings)) 
         cached = Providers(
             transcriber=transcriber,
             synthesizer=AzureSynthesizer(settings),
-            llm=None,  # Task 3 constructs ClaudeLLM here
+            llm=ClaudeLLM(settings),
             storage=S3Storage(settings),
             settings=settings,
         )
