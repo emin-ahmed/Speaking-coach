@@ -36,6 +36,16 @@ class SessionEnded(AppError):
         super().__init__(409, "session_ended")
 
 
+class SessionActive(AppError):
+    def __init__(self):
+        super().__init__(409, "session_active")
+
+
+class FeedbackNotRetryable(AppError):
+    def __init__(self):
+        super().__init__(409, "feedback_not_retryable")
+
+
 class TurnInProgress(AppError):
     def __init__(self):
         super().__init__(409, "turn_in_progress")

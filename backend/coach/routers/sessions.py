@@ -5,19 +5,21 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from coach import conversation
+from coach import conversation, feedback
 from coach.api_schemas import (
+    FeedbackOut,
     HelpOut,
     HintOut,
     RepeatOut,
     SessionStartOut,
     TurnPairOut,
+    feedback_out,
     session_out,
     turn_out,
 )
 from coach.auth import current_user
 from coach.db import get_db
-from coach.errors import NotFound
+from coach.errors import FeedbackNotRetryable, NotFound, SessionActive
 from coach.models import PracticeSession, User
 from coach.providers import Providers, get_providers
 
@@ -105,3 +107,45 @@ def post_repeat(
 ):
     session = get_owned_session(db, session_id, user)
     return RepeatOut(audio_url=conversation.repeat_last(db, session, p))
+
+
+@router.post("/sessions/{session_id}/end", response_model=FeedbackOut)
+def post_end(
+    session_id: uuid.UUID,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+    p: Providers = Depends(get_providers),
+):
+    session = get_owned_session(db, session_id, user)
+    session = feedback.end_session(db, session, p)
+    return feedback_out(session, p.storage)
+
+
+@router.get("/sessions/{session_id}/feedback", response_model=FeedbackOut)
+def get_feedback(
+    session_id: uuid.UUID,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+    p: Providers = Depends(get_providers),
+):
+    session = get_owned_session(db, session_id, user)
+    if session.status == "active":
+        raise SessionActive
+    return feedback_out(session, p.storage)
+
+
+@router.post("/sessions/{session_id}/feedback", response_model=FeedbackOut)
+def retry_feedback(
+    session_id: uuid.UUID,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+    p: Providers = Depends(get_providers),
+):
+    session = get_owned_session(db, session_id, user)
+    session = conversation.lock_session(db, session.id)
+    if session.status != "feedback_failed":
+        db.rollback()
+        raise FeedbackNotRetryable
+    feedback.generate_feedback(db, session, p)
+    db.refresh(session)
+    return feedback_out(session, p.storage)

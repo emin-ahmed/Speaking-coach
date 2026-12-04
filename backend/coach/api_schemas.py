@@ -102,3 +102,39 @@ def turn_out(turn: Turn, storage: Storage) -> TurnOut:
 
 def session_out(session: PracticeSession) -> SessionOut:
     return SessionOut.model_validate(session)
+
+
+class CorrectionOut(BaseModel):
+    mistake_id: uuid.UUID
+    original: str | None
+    corrected: str
+    reason: str | None
+    category: str
+    audio_url: str | None
+
+
+class FeedbackOut(BaseModel):
+    status: str
+    scores: dict | None
+    corrections: list[CorrectionOut]
+    new_words: list[str]
+
+
+def feedback_out(session: PracticeSession, storage: Storage) -> FeedbackOut:
+    data = session.feedback or {}
+    return FeedbackOut(
+        status=session.status,
+        scores=session.scores,
+        corrections=[
+            CorrectionOut(
+                mistake_id=c["mistake_id"],
+                original=c.get("original"),
+                corrected=c["corrected"],
+                reason=c.get("reason"),
+                category=c["category"],
+                audio_url=storage.url(c["audio_key"]) if c.get("audio_key") else None,
+            )
+            for c in data.get("corrections", [])
+        ],
+        new_words=data.get("new_words", []),
+    )
