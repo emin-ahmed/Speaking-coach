@@ -1,0 +1,37 @@
+[project]
+name = "coach"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.165.1",
+    "imageio-ffmpeg>=0.8.2",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "python-multipart>=0.0.34",
+    "sqlalchemy>=2.1.10",
+    "uvicorn>=0.55.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+extend-ignore = ["B008"]
+
+[dependency-groups]
+dev = [
+    "httpx",
+    "jiwer",
+    "pytest",
+    "respx",
+    "ruff",
+]
