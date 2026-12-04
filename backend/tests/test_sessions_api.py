@@ -1,15 +1,22 @@
 import logging
 import subprocess
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import httpx
 import imageio_ffmpeg
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from coach import conversation
 from coach.ai.llm import LLMError, LLMRefusal
 from coach.ai.schemas import CoachReply
+from coach.db import get_db  # noqa: F401
+from coach.main import create_app
 from coach.models import PracticeSession, Turn, User, utcnow
 from coach.providers import Providers, get_providers
 from tests.conftest import auth_headers
@@ -78,6 +85,18 @@ def post_turn(client, user, session_id, audio, client_turn_id=None):
 
 def count_turns(db, session_id) -> int:
     return len(db.scalars(select(Turn).where(Turn.session_id == uuid.UUID(session_id))).all())
+
+
+def assert_nothing_stored(db, providers, session_id, turns_before=1, cost_before=None):
+    """A failed turn leaves no turn, no cost and no learner/coach audio behind."""
+    assert count_turns(db, session_id) == turns_before
+    assert set(providers.storage.objects) == {f"sessions/{session_id}/0-coach.mp3"}
+    if cost_before is not None:
+        db.expire_all()
+        session = db.get(PracticeSession, uuid.UUID(session_id))
+        assert float(session.ai_cost_usd) == pytest.approx(
+            cost_before, abs=1e-5
+        )  # column keeps 5 decimals
 
 
 def test_list_scenarios(client, user):
@@ -166,15 +185,16 @@ def test_turn_retry_is_idempotent(client, user, clip, providers, db):
 
 
 def test_no_speech_returns_422_and_stores_nothing(client, user, clip, providers, db):
-    sid = start(client, user)["session"]["id"]
+    started = start(client, user)["session"]
+    sid, cost = started["id"], started["ai_cost_usd"]
     providers.transcriber.texts = [""]
     r = post_turn(client, user, sid, clip)
     assert r.status_code == 422 and r.json() == {"error": "no_speech"}
     assert providers.llm.calls == []
-    assert count_turns(db, sid) == 1
+    assert_nothing_stored(db, providers, sid, cost_before=cost)
     r = post_turn(client, user, sid, b"garbage bytes, not audio")
     assert r.status_code == 422 and r.json()["error"] == "no_speech"
-    assert count_turns(db, sid) == 1
+    assert_nothing_stored(db, providers, sid, cost_before=cost)
 
 
 def test_audio_too_long_rejected(client, user, long_clip, providers):
@@ -191,7 +211,7 @@ def test_oversized_upload_rejected_before_decoding(client, user, providers):
 
 
 @pytest.mark.parametrize("reason", ["cost", "duration", "turns"])
-def test_limits_block_next_turn(client, user, clip, db, settings, reason):
+def test_limits_block_next_turn(client, user, clip, db, settings, providers, reason):
     sid = start(client, user)["session"]["id"]
     session = db.get(PracticeSession, uuid.UUID(sid))
     if reason == "cost":
@@ -206,9 +226,13 @@ def test_limits_block_next_turn(client, user, clip, db, settings, reason):
                 )
             )
     db.commit()
+    turns_before = count_turns(db, sid)
     r = post_turn(client, user, sid, clip)
     assert r.status_code == 409
     assert r.json() == {"error": "session_limit", "reason": reason}
+    assert providers.llm.calls == [] and providers.transcriber.calls == []
+    assert count_turns(db, sid) == turns_before
+    assert set(providers.storage.objects) == {f"sessions/{sid}/0-coach.mp3"}
 
 
 def test_cost_warning_logged_once(client, user, clip, db, settings, caplog):
@@ -240,19 +264,129 @@ def test_ended_session_rejects_turns(client, user, clip, db):
 
 
 def test_refusal_maps_to_502(client, user, clip, providers, db):
-    sid = start(client, user)["session"]["id"]
+    started = start(client, user)["session"]
+    sid, cost = started["id"], started["ai_cost_usd"]
     providers.llm.raise_on["coach_reply"] = LLMRefusal("no")
     r = post_turn(client, user, sid, clip)
     assert r.status_code == 502 and r.json() == {"error": "coach_unavailable"}
-    assert count_turns(db, sid) == 1
+    assert_nothing_stored(db, providers, sid, cost_before=cost)
 
 
 @pytest.mark.parametrize(
     "error", [LLMError("truncated"), httpx.ConnectError("down")], ids=["llm", "httpx"]
 )
 def test_provider_errors_map_to_503(client, user, clip, providers, db, error):
-    sid = start(client, user)["session"]["id"]
+    started = start(client, user)["session"]
+    sid, cost = started["id"], started["ai_cost_usd"]
     providers.llm.raise_on["coach_reply"] = error
     r = post_turn(client, user, sid, clip)
     assert r.status_code == 503 and r.json() == {"error": "provider_unavailable"}
-    assert count_turns(db, sid) == 1
+    assert_nothing_stored(db, providers, sid, cost_before=cost)
+
+
+def test_retry_after_cap_returns_existing_pair(client, user, clip, db, settings, providers):
+    sid = start(client, user)["session"]["id"]
+    cid = uuid.uuid4()
+    first = post_turn(client, user, sid, clip, cid).json()
+    db.get(PracticeSession, uuid.UUID(sid)).ai_cost_usd = settings.session_cost_cap_usd
+    db.commit()
+    again = post_turn(client, user, sid, clip, cid)
+    assert again.status_code == 200 and again.json() == first
+    assert post_turn(client, user, sid, clip).status_code == 409  # a new clip is blocked
+    assert len(providers.llm.calls) == 1
+
+
+def test_same_id_integrity_race_returns_existing_pair(
+    client, user, clip, db, providers, monkeypatch
+):
+    sid = start(client, user)["session"]["id"]
+    cid = uuid.uuid4()
+    first = post_turn(client, user, sid, clip, cid).json()
+    real = conversation._existing_pair
+    seen = []
+
+    def blind_first(*a):  # the pre-check misses it, as in a race; the commit then conflicts
+        seen.append(1)
+        return None if len(seen) == 1 else real(*a)
+
+    monkeypatch.setattr(conversation, "_existing_pair", blind_first)
+    again = post_turn(client, user, sid, clip, cid)
+    assert again.status_code == 200 and again.json() == first
+    assert count_turns(db, sid) == 3
+
+
+def test_idx_conflict_maps_to_409_turn_in_progress(client, user, clip, db, providers, monkeypatch):
+    sid = start(client, user)["session"]["id"]
+    assert post_turn(client, user, sid, clip).status_code == 200
+    real = conversation.list_turns
+    monkeypatch.setattr(conversation, "list_turns", lambda *a: real(*a)[:-1])  # stale view
+    r = post_turn(client, user, sid, clip)
+    assert r.status_code == 409 and r.json() == {"error": "turn_in_progress"}
+    assert count_turns(db, sid) == 3
+
+
+class SlowSynthesizer(FakeSynthesizer):
+    def synthesize(self, text, locale, slow=False):
+        time.sleep(0.4)  # hold the session lock long enough for the other request to queue
+        return super().synthesize(text, locale, slow)
+
+
+def test_concurrent_turns_are_serialized(engine, settings, clip):
+    """Real concurrency: separate DB sessions that commit (no rollback-per-test fixture)."""
+    providers = Providers(
+        transcriber=FakeTranscriber(["Un."] * 4),
+        synthesizer=SlowSynthesizer(),
+        llm=FakeLLM(),
+        storage=MemoryStorage(),
+        settings=settings,
+    )
+    app = create_app(settings)  # default get_db: one DB session per request
+    app.dependency_overrides[get_providers] = lambda: providers
+    with Session(engine) as s:
+        user = User(recording_consent_at=utcnow())
+        s.add(user)
+        s.commit()
+        headers = auth_headers(user)
+        user_id = user.id
+    try:
+        c = TestClient(app)
+        sid = c.post("/sessions", json={"scenario_id": "fr_bank"}, headers=headers).json()[
+            "session"
+        ]["id"]
+        with ThreadPoolExecutor(2) as pool:
+            futures = [
+                pool.submit(
+                    lambda: TestClient(app).post(
+                        f"/sessions/{sid}/turns",
+                        data={"client_turn_id": str(uuid.uuid4())},
+                        files={"audio": ("c.m4a", clip, "audio/mp4")},
+                        headers=headers,
+                    )
+                )
+                for _ in range(2)
+            ]
+            results = [f.result() for f in futures]
+        assert [r.status_code for r in results] == [200, 200], [r.text for r in results]
+        idxs = sorted((r.json()["learner"]["idx"], r.json()["coach"]["idx"]) for r in results)
+        assert idxs == [(1, 2), (3, 4)]
+        assert len(providers.llm.calls) == 2
+        with Session(engine) as s:
+            session = s.get(PracticeSession, uuid.UUID(sid))
+            per_turn = (
+                1.0 / 60 * settings.stt_usd_per_minute
+                + 0.001
+                + len("Bonjour !") / 1e6 * settings.tts_usd_per_million_chars
+            )
+            opening = len(OPENING) / 1e6 * settings.tts_usd_per_million_chars
+            assert float(session.ai_cost_usd) == pytest.approx(opening + 2 * per_turn, abs=1e-5)
+        assert sorted(providers.storage.objects) == sorted(
+            f"sessions/{sid}/{i}-{who}.{ext}"
+            for i, who, ext in [
+                (0, "coach", "mp3"), (1, "learner", "m4a"), (2, "coach", "mp3"),
+                (3, "learner", "m4a"), (4, "coach", "mp3"),
+            ]
+        )  # fmt: skip
+    finally:
+        with Session(engine) as s:
+            s.delete(s.get(User, user_id))  # cascades to sessions and turns
+            s.commit()

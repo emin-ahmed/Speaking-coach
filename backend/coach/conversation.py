@@ -2,6 +2,7 @@ import logging
 import time
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -9,7 +10,14 @@ from sqlalchemy.orm import Session, object_session
 
 from coach.ai.context import ConversationContext, TurnView
 from coach.costs import add_cost, check_limits, stt_cost, tts_cost
-from coach.errors import AudioTooLong, ConsentRequired, NoSpeech, NotFound, SessionEnded
+from coach.errors import (
+    AudioTooLong,
+    ConsentRequired,
+    NoSpeech,
+    NotFound,
+    SessionEnded,
+    TurnInProgress,
+)
 from coach.models import PracticeSession, Scenario, Turn, User
 from coach.providers import LOCALES, Providers
 from coach.speech.audio import AudioError, to_wav16k, wav_seconds
@@ -67,6 +75,8 @@ def start_session(
         scenario_id=scenario.id,
         language=scenario.language,
         started_at=datetime.now(UTC),
+        ai_cost_usd=Decimal(0),
+        cost_warned=False,
     )
     mp3 = p.synthesizer.synthesize(scenario.opening_line, LOCALES[scenario.language])
     key = audio_key(session.id, 0, "coach")
@@ -85,6 +95,23 @@ def start_session(
     add_cost(session, tts_cost(len(scenario.opening_line), p.settings), p.settings)
     db.commit()
     return session, turn
+
+
+def lock_session(db: Session, session_id: uuid.UUID) -> PracticeSession:
+    """Re-load the session row with SELECT ... FOR UPDATE (released on commit/rollback).
+
+    Serializes turns per session: concurrent requests wait here, then see fresh state
+    (turns, idx, ai_cost_usd).
+    """
+    session = db.scalar(
+        select(PracticeSession)
+        .where(PracticeSession.id == session_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if session is None:
+        raise NotFound
+    return session
 
 
 def _existing_pair(
@@ -111,6 +138,7 @@ def learner_turn(
     db: Session, session: PracticeSession, client_turn_id: uuid.UUID, audio: bytes, p: Providers
 ) -> tuple[Turn, Turn, bool]:
     t0 = time.perf_counter()
+    session = lock_session(db, session.id)
     existing = _existing_pair(db, session.id, client_turn_id)
     if existing:
         return existing
@@ -194,7 +222,8 @@ def learner_turn(
         db.rollback()
         existing = _existing_pair(db, session.id, client_turn_id)
         if existing is None:
-            raise
+            # Same (session_id, idx) taken by another turn: should be impossible under the lock.
+            raise TurnInProgress from None
         return existing
     log.info(
         "turn done session_id=%s stt_ms=%d llm_ms=%d tts_ms=%d total_ms=%d",

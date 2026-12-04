@@ -36,6 +36,11 @@ class SessionEnded(AppError):
         super().__init__(409, "session_ended")
 
 
+class TurnInProgress(AppError):
+    def __init__(self):
+        super().__init__(409, "turn_in_progress")
+
+
 class AudioTooLong(AppError):
     def __init__(self):
         super().__init__(413, "audio_too_long")
