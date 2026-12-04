@@ -271,6 +271,8 @@ def help_turn(
     p: Providers,
 ) -> tuple[Turn, Turn]:
     """Learner asks for help (typed or spoken); returns (question turn, answer turn)."""
+    t0 = time.perf_counter()
+    stt_ms = 0
     if (text is None) == (audio is None):
         raise BadRequest
     session = lock_session(db, session.id)
@@ -281,7 +283,9 @@ def help_turn(
     turns, _ = _check_open(db, session, p, turn_cap=False)
     if audio is not None:
         wav = _decode_clip(audio)
+        t = time.perf_counter()
         transcript = p.transcriber.transcribe(wav, p.settings.help_speech_locale)
+        stt_ms = _ms(t)
         question = transcript.text.strip()
         if not question:
             raise NoSpeech
@@ -304,9 +308,13 @@ def help_turn(
         audio_key=audio_key(session.id, idx, "learner") if audio is not None else None,
     )
     ctx = build_context(session, [*turns, q_turn])
+    t = time.perf_counter()
     result = p.llm.help_reply(ctx, question)
+    llm_ms = _ms(t)
     reply = result.value
+    t = time.perf_counter()
     mp3 = p.synthesizer.synthesize(reply.invite, LOCALES[session.language])
+    tts_ms = _ms(t)
     a_turn = Turn(
         id=uuid.uuid4(),
         session_id=session.id,
@@ -321,7 +329,16 @@ def help_turn(
         p.storage.put(q_turn.audio_key, audio, "audio/mp4")
     p.storage.put(a_turn.audio_key, mp3, "audio/mpeg")
     add_cost(session, stt + result.cost_usd + tts_cost(len(reply.invite), p.settings), p.settings)
-    return _commit_pair(db, session, client_turn_id, q_turn, a_turn)
+    pair = _commit_pair(db, session, client_turn_id, q_turn, a_turn)
+    log.info(
+        "help done session_id=%s stt_ms=%d llm_ms=%d tts_ms=%d total_ms=%d",
+        session.id,
+        stt_ms,
+        llm_ms,
+        tts_ms,
+        _ms(t0),
+    )
+    return pair
 
 
 def hint(db: Session, session: PracticeSession, p: Providers) -> Hint:
@@ -336,7 +353,7 @@ def hint(db: Session, session: PracticeSession, p: Providers) -> Hint:
 def repeat_last(db: Session, session: PracticeSession, p: Providers) -> str:
     """Slow TTS of the coach's last practice line, cached by a marker in the turn's extra."""
     session = lock_session(db, session.id)
-    turns, _ = _check_open(db, session, p, caps=False)
+    turns, _ = _check_open(db, session, p, caps=False)  # a cached replay costs nothing
     target = next(
         (t for t in reversed(turns) if t.speaker == "coach" and t.kind == "practice"), None
     )
@@ -345,6 +362,7 @@ def repeat_last(db: Session, session: PracticeSession, p: Providers) -> str:
     cached = (target.extra or {}).get("slow_audio_key")
     if cached:
         return p.storage.url(cached)
+    check_limits(session, 0, datetime.now(UTC), p.settings)  # cost + duration, not turns
     key = f"sessions/{session.id}/{target.idx}-coach-slow.mp3"
     mp3 = p.synthesizer.synthesize(target.text, LOCALES[session.language], slow=True)
     p.storage.put(key, mp3, "audio/mpeg")

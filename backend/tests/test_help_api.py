@@ -4,7 +4,6 @@ import uuid
 import pytest
 
 from coach.ai.llm import LLMError
-from coach.ai.schemas import HelpReply  # noqa: F401
 from coach.models import PracticeSession
 from tests.conftest import auth_headers
 from tests.test_sessions_api import (  # noqa: F401  (fixtures)
@@ -19,7 +18,7 @@ from tests.test_sessions_api import (  # noqa: F401  (fixtures)
 )
 
 
-def post_help(client, user, sid, *, text=None, audio=None, client_turn_id=None, both=False):
+def post_help(client, user, sid, *, text=None, audio=None, client_turn_id=None):
     data = {"client_turn_id": str(client_turn_id or uuid.uuid4())}
     files = None
     if text is not None:
@@ -236,3 +235,26 @@ def test_repeat_on_ended_session_and_other_user(client, user, providers, db):
     db.commit()
     r = client.post(f"/sessions/{sid}/repeat", headers=auth_headers(user))
     assert r.status_code == 409 and r.json()["error"] == "session_ended"
+
+
+def test_repeat_cache_miss_blocked_at_cost_cap(client, user, providers, db, settings):
+    sid = start(client, user)["session"]["id"]
+    db.get(PracticeSession, uuid.UUID(sid)).ai_cost_usd = settings.session_cost_cap_usd
+    db.commit()
+    n = len(providers.synthesizer.calls)
+    r = client.post(f"/sessions/{sid}/repeat", headers=auth_headers(user))
+    assert r.status_code == 409 and r.json() == {"error": "session_limit", "reason": "cost"}
+    assert len(providers.synthesizer.calls) == n
+    assert f"sessions/{sid}/0-coach-slow.mp3" not in providers.storage.objects
+
+
+def test_repeat_cached_allowed_at_cost_cap(client, user, providers, db, settings):
+    sid = start(client, user)["session"]["id"]
+    r1 = client.post(f"/sessions/{sid}/repeat", headers=auth_headers(user))
+    assert r1.status_code == 200
+    db.get(PracticeSession, uuid.UUID(sid)).ai_cost_usd = settings.session_cost_cap_usd
+    db.commit()
+    n = len(providers.synthesizer.calls)
+    r2 = client.post(f"/sessions/{sid}/repeat", headers=auth_headers(user))
+    assert r2.status_code == 200 and r2.json() == r1.json()
+    assert len(providers.synthesizer.calls) == n
