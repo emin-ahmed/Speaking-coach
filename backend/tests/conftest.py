@@ -46,6 +46,9 @@ def make_settings(**overrides) -> Settings:
 @pytest.fixture(scope="session")
 def engine():
     engine = create_engine(TEST_DATABASE_URL)
+    dbname = engine.url.database or ""
+    if not dbname.endswith("_test"):
+        raise RuntimeError(f"refusing to drop tables in non-test database {dbname!r}")
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     yield engine

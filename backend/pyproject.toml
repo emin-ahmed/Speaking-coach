@@ -4,8 +4,11 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
+    "boto3>=1.44.19",
     "fastapi>=0.165.1",
+    "httpx>=0.29.0",
     "imageio-ffmpeg>=0.8.2",
+    "openai>=3.63.0",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
@@ -16,6 +19,7 @@ dependencies = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["integration: needs docker compose services (MinIO)"]
 filterwarnings = [
     "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
     "ignore:Using `httpx` with `starlette.testclient`",
@@ -32,6 +36,7 @@ dev = [
     "httpx",
     "jiwer",
     "pytest",
+    "python-dotenv>=1.2.4",
     "respx",
     "ruff",
 ]
