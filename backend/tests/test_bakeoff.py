@@ -91,10 +91,22 @@ def test_render_speech_report():
     assert "fr-FR" in md and "0.50" in md  # mean WER fr
     assert "50%" in md  # kept-mistake rate (1 of 2 mistake rows in fr)
     assert "synthesize" in md and "20" in md  # median
+    assert "Decision" not in md
+    md2 = b.render_speech_report(rows, {"coach_reply": "boom"}, "t")
+    assert "ERROR" in md2 and "boom" in md2
 
 
 def test_run_llm_compare_and_render():
-    haiku, sonnet = FakeLLM(cost=0.001), FakeLLM(cost=0.01)
+    haiku = FakeLLM(
+        help=HelpReply(explanation="OUT-HAIKU-H", phrase_to_try="p", invite="i"),
+        feedback=Feedback(corrections=[], new_words=["OUT-HAIKU-F"]),
+        cost=0.001,
+    )
+    sonnet = FakeLLM(
+        help=HelpReply(explanation="OUT-SONNET-H", phrase_to_try="p", invite="i"),
+        feedback=Feedback(corrections=[], new_words=["OUT-SONNET-F"]),
+        cost=0.01,
+    )
     transcripts = [
         {
             "language": "fr",
@@ -103,16 +115,50 @@ def test_run_llm_compare_and_render():
             "turns": [{"speaker": "learner", "kind": "practice", "text": "Je veux ouvrir"}],
         }
     ]
-    res = b.run_llm_compare(["Q ?"], transcripts, {"haiku": haiku, "sonnet": sonnet}, seed=1)
-    assert len(res.items) == 2
-    assert res.cost["haiku"] == pytest.approx(0.002)
-    assert res.cost["sonnet"] == pytest.approx(0.02)
+    questions = [f"Q ? {i}" for i in range(6)]
+    res = b.run_llm_compare(questions, transcripts, {"haiku": haiku, "sonnet": sonnet}, seed=1)
+    assert len(res.items) == 7
+    assert res.cost["haiku"] == pytest.approx(0.007)
+    assert res.cost["sonnet"] == pytest.approx(0.07)
     md = b.render_llm_report(res, "ts")
-    assert "Option A" in md and "Option B" in md
     assert md.index("Answer key") > md.index("Option B")
-    assert "Q1" in md and "T1" in md
-    assert "A=haiku" in md or "A=sonnet" in md
-    assert isinstance(res.items[0].outputs["haiku"], (HelpReply, Feedback))
+    body, key = md.split("## Answer key")
+    sections = body.split("\n## ")[1:]
+    seen = set()
+    for it in res.items:
+        sec = next(x for x in sections if x.startswith(it.label + " "))
+        a_text = sec.split("### Option A")[1].split("### Option B")[0]
+        b_text = sec.split("### Option B")[1]
+        assert it.ab.a_model.upper() in a_text and it.ab.b_model.upper() in b_text
+        assert f"{it.label} A={it.ab.a_model} B={it.ab.b_model}" in key
+        seen.add(it.ab.a_model)
+    assert seen == {"haiku", "sonnet"}
+
+
+def test_llm_error_does_not_leak_model_in_body():
+    bad = FakeLLM(raise_on={"help_reply": RuntimeError("claude-haiku-5-5 exploded")})
+    res = b.run_llm_compare(["q"], [], {"haiku": bad, "sonnet": FakeLLM()}, seed=0)
+    md = b.render_llm_report(res, "ts")
+    body, key = md.split("## Answer key")
+    assert "exploded" not in body and "ERROR (details in the key section)" in body
+    assert "exploded" in key
+
+
+def test_run_speech_survives_load_failure():
+    def load(c):
+        if c.file == "bad":
+            raise ValueError("corrupt")
+        return b"x"
+
+    clips = [b.Clip("bad", "fr-FR", "a", False), b.Clip("ok", "fr-FR", "a", False)]
+    rows = b.run_speech(clips, {"fake": FakeTranscriber(["a"])}, load)
+    assert rows[0].error == "corrupt" and rows[1].wer == 0.0
+
+
+def test_normalize_strips_tashkeel_keeps_one_token():
+    assert b.normalize("كَيْفَ حَالُكَ") == b.normalize("كيف حالك") == "كيف حالك"
+    assert len(b.normalize("مَرْحَبًا").split()) == 1
+    assert b.normalize("café déjà") == "café déjà"
 
 
 def test_missing_credentials_message():

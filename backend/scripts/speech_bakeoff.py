@@ -40,6 +40,8 @@ class BakeoffError(Exception):
 def normalize(text: str) -> str:
     """Lowercase, NFC, curly apostrophe to straight, drop punctuation except ' and -."""
     text = unicodedata.normalize("NFC", text).lower().replace("’", "'")
+    # Drop combining marks (e.g. Arabic tashkeel) outright so vocalized words stay one token.
+    text = "".join(ch for ch in text if not unicodedata.category(ch).startswith("M"))
     kept = [
         ch if (ch.isalnum() or ch in "'-" or ch.isspace()) else " "
         for ch in text
@@ -108,9 +110,10 @@ def run_speech(
     rows = []
     for name, t in transcribers.items():
         for clip in clips:
-            wav = load_wav(clip)
             start = time.perf_counter()
             try:
+                wav = load_wav(clip)
+                start = time.perf_counter()
                 text = t.transcribe(wav, clip.locale).text
             except Exception as e:  # noqa: BLE001  one failing clip must not abort the run
                 ms = (time.perf_counter() - start) * 1000
@@ -141,7 +144,7 @@ def _md_cell(s: str) -> str:
 
 
 def render_speech_report(
-    rows: list[SpeechRow], timings: dict[str, list[float]], timestamp: str
+    rows: list[SpeechRow], timings: dict[str, list[float] | str], timestamp: str
 ) -> str:
     out = [f"# Speech bake-off results\n\nGenerated {timestamp}\n"]
     names = list(dict.fromkeys(r.transcriber for r in rows))
@@ -182,11 +185,11 @@ def render_speech_report(
         out.append("| call | median ms | runs ms |")
         out.append("|---|---|---|")
         for call, vals in timings.items():
+            if isinstance(vals, str):
+                out.append(f"| {call} | ERROR | {_md_cell(vals)} |")
+                continue
             runs = ", ".join(f"{v:.0f}" for v in vals)
             out.append(f"| {call} | {statistics.median(vals):.0f} | {runs} |")
-    out.append("\n## Decision\n\n_To fill in with Emin: TRANSCRIBER, HELP_SPEECH_LOCALE, "
-               "measured turn latency (target: upload + STT + LLM + TTS <= 3 s), "
-               "STT/TTS prices._\n")  # fmt: skip
     return "\n".join(out)
 
 
@@ -214,6 +217,7 @@ class LLMCompareItem:
     ab: ABItem
     outputs: dict  # model key -> pydantic value, or str error
     kind: str = "help"
+    errors: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -251,6 +255,7 @@ def run_llm_compare(
     jobs += [(f"T{i}", "feedback", None, t) for i, t in enumerate(transcripts, 1)]
     for (label, kind, question, transcript), pair in zip(jobs, ab, strict=True):
         outputs = {}
+        errors: dict[str, str] = {}
         for key, llm in llms.items():
             start = time.perf_counter()
             try:
@@ -264,10 +269,11 @@ def run_llm_compare(
                 outputs[key] = r.value
                 res.cost[key] += r.cost_usd
             except Exception as e:  # noqa: BLE001  record and continue
-                outputs[key] = f"ERROR: {e}"
+                outputs[key] = "ERROR (details in the key section)"
+                errors[f"{label} {key}"] = str(e) or type(e).__name__
             res.latencies_ms[key].append((time.perf_counter() - start) * 1000)
         prompt = question if kind == "help" else _transcript_prompt(transcript)
-        res.items.append(LLMCompareItem(label, prompt, pair, outputs, kind))
+        res.items.append(LLMCompareItem(label, prompt, pair, outputs, kind, errors))
     return res
 
 
@@ -304,6 +310,9 @@ def render_llm_report(res: LLMCompare, timestamp: str) -> str:
     out.append(
         "Key: " + " ".join(f"{i.label} A={i.ab.a_model} B={i.ab.b_model}" for i in res.items) + "\n"
     )
+    for it in res.items:
+        for who, msg in it.errors.items():
+            out.append(f"Error {who}: {_md_cell(msg)}\n")
     return "\n".join(out)
 
 
@@ -361,6 +370,13 @@ def _now() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M")
 
 
+def _timed(timings: dict, name: str, fn) -> None:
+    try:
+        timings[name] = time_calls(fn)
+    except Exception as e:  # noqa: BLE001  keep the STT table even if timing fails
+        timings[name] = str(e) or type(e).__name__
+
+
 def speech_main(args, settings) -> None:
     from coach.ai.llm import ClaudeLLM
     from coach.speech.audio import to_wav16k
@@ -380,18 +396,20 @@ def speech_main(args, settings) -> None:
     makers = {"azure": AzureTranscriber, "openai": OpenAITranscriber}
     transcribers = {n: makers[n](settings) for n in names}
     rows = run_speech(clips, transcribers, lambda c: to_wav16k((audio_dir / c.file).read_bytes()))
-    timings: dict[str, list[float]] = {}
+    timings: dict[str, list[float] | str] = {}
     if not args.skip_timing:
         synth = AzureSynthesizer(settings)
-        timings["AzureSynthesizer.synthesize"] = time_calls(
-            lambda: synth.synthesize("Bonjour, je voudrais ouvrir un compte.", "fr-FR")
+        _timed(
+            timings,
+            "AzureSynthesizer.synthesize",
+            lambda: synth.synthesize("Bonjour, je voudrais ouvrir un compte.", "fr-FR"),
         )
         llm = ClaudeLLM(settings)
         ctx = _context({"language": "fr", "scenario_title": "A la banque",
                         "scenario_goal": "Ouvrir un compte"},
                        turns=[{"speaker": "learner", "kind": "practice",
                                "text": "Bonjour, je veux ouvrir un compte."}])  # fmt: skip
-        timings["ClaudeLLM.coach_reply"] = time_calls(lambda: llm.coach_reply(ctx))
+        _timed(timings, "ClaudeLLM.coach_reply", lambda: llm.coach_reply(ctx))
     _write(Path(args.out), render_speech_report(rows, timings, _now()))
 
 

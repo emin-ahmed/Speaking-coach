@@ -39,7 +39,7 @@ Azure and OpenAI, plus 5 timed runs of speech synthesis and a coach reply.
 
 ## 4. Decide and record
 
-Write the decisions in `docs/bakeoff/results.md` and set them in `backend/.env`:
+Write the decisions in `docs/bakeoff/decisions.md` (not `results.md`, which is overwritten on every run) and set them in `backend/.env`:
 
 - `TRANSCRIBER` (azure or openai) and `HELP_SPEECH_LOCALE` (ar-SA or ar-MA).
 - `TUTOR_MODEL`: if Haiku is as good as Sonnet, use `claude-haiku-5-5`.
