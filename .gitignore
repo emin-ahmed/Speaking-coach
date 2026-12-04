@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+# Env and secrets
+.env
+*.env.local
+# Flutter / Dart
+app/.dart_tool/
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+# Misc
+.DS_Store
+.idea/
+.vscode/
+docs/bakeoff/audio/
