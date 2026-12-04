@@ -71,6 +71,20 @@ class TurnPairOut(BaseModel):
     scenario_complete: bool
 
 
+class HelpOut(BaseModel):
+    question: TurnOut
+    answer: TurnOut
+
+
+class HintOut(BaseModel):
+    hint: str
+    gloss: str
+
+
+class RepeatOut(BaseModel):
+    audio_url: str
+
+
 def turn_out(turn: Turn, storage: Storage) -> TurnOut:
     extra = turn.extra or {}
     return TurnOut(

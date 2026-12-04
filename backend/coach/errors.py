@@ -51,6 +51,16 @@ class NoSpeech(AppError):
         super().__init__(422, "no_speech")
 
 
+class BadRequest(AppError):
+    def __init__(self):
+        super().__init__(422, "bad_request")
+
+
+class NothingToRepeat(AppError):
+    def __init__(self):
+        super().__init__(404, "nothing_to_repeat")
+
+
 def render(status: int, code: str, reason: str | None = None) -> JSONResponse:
     body: dict = {"error": code}
     if reason is not None:
