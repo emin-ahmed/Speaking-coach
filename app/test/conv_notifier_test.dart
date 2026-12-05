@@ -20,12 +20,20 @@ class FakeRecorder implements ClipRecorder {
   Duration duration;
   bool allowed = true;
   int stops = 0;
+  // When set, start()/stop() wait for it (simulates a slow platform call).
+  Completer<void>? startGate;
+  Completer<void>? stopGate;
 
   @override
-  Future<bool> start() async => allowed;
+  Future<bool> start() async {
+    await startGate?.future;
+    return allowed;
+  }
+
   @override
   Future<RecordedClip?> stop() async {
     stops++;
+    await stopGate?.future;
     return RecordedClip(path, duration);
   }
 
@@ -243,6 +251,41 @@ void main() {
     expect(player.stops, 1);
     expect(requests, isEmpty);
     expect(clip.existsSync(), isFalse);
+  });
+
+  test('leaving while start() is in flight stops the recorder', () async {
+    recorder.startGate = Completer<void>();
+    final c = makeContainer();
+    const args = ConvArgs('s1');
+    final n = c.listen(convProvider(args), (_, _) {});
+    final starting = c.read(convProvider(args).notifier).startRecording();
+    await Future<void>.delayed(Duration.zero);
+    n.close();
+    await Future<void>.delayed(Duration.zero);
+    recorder.startGate!.complete();
+    await starting;
+    await Future<void>.delayed(Duration.zero);
+    expect(recorder.stops, 1);
+    expect(clip.existsSync(), isFalse);
+    expect(requests, isEmpty);
+  });
+
+  test('leaving while stop() is in flight deletes the clip', () async {
+    final c = makeContainer();
+    const args = ConvArgs('s1');
+    final n = c.listen(convProvider(args), (_, _) {});
+    final notifier = c.read(convProvider(args).notifier);
+    await notifier.startRecording();
+    recorder.stopGate = Completer<void>();
+    final stopping = notifier.stopRecording();
+    await Future<void>.delayed(Duration.zero);
+    n.close();
+    await Future<void>.delayed(Duration.zero);
+    recorder.stopGate!.complete();
+    await stopping;
+    await Future<void>.delayed(Duration.zero);
+    expect(clip.existsSync(), isFalse);
+    expect(requests, isEmpty);
   });
 
   test('a failed upload that cannot be retried deletes the clip', () async {

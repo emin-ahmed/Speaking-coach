@@ -106,7 +106,11 @@ class ConvNotifier extends Notifier<ConvState> {
     try {
       if (state.phase == Phase.playing) await _player.stop();
       final ok = await _recorder.start();
-      if (!ref.mounted) return;
+      if (!ref.mounted) {
+        // Left the screen while the mic was starting: do not leave it on.
+        if (ok) unawaited(_discardRecording());
+        return;
+      }
       if (!ok) {
         _dispatch(const MicDenied());
         return;
@@ -134,7 +138,10 @@ class ConvNotifier extends Notifier<ConvState> {
     } finally {
       _stopping = false;
     }
-    if (!ref.mounted) return;
+    if (!ref.mounted) {
+      if (clip != null) _delete(clip.path);
+      return;
+    }
     if (clip == null || clip.duration < minClip) {
       if (clip != null) _delete(clip.path);
       _dispatch(const RecordCancel());
@@ -168,12 +175,15 @@ class ConvNotifier extends Notifier<ConvState> {
           _turn(j['coach']),
         ], (j['scenario_complete'] as bool?) ?? false);
       }
-      if (!ref.mounted) return;
       _delete(clip.path);
+      if (!ref.mounted) return;
       _dispatch(ok);
       if (state.phase == Phase.playing) await _play([ok.turns.last.audioUrl!]);
     } catch (e) {
-      if (!ref.mounted) return;
+      if (!ref.mounted) {
+        _delete(clip.path);
+        return;
+      }
       _dispatch(Failed(e));
       // Only a retryable failure keeps the clip for the resend.
       if (state.phase != Phase.retry) _delete(clip.path);
