@@ -33,7 +33,9 @@ def get_providers(request: Request, settings: Settings = Depends(get_settings)) 
         cached = Providers(
             transcriber=transcriber,
             synthesizer=AzureSynthesizer(settings),
-            llm=ClaudeLLM(settings),
+            llm=ClaudeLLM(
+                settings, examples=getattr(request.app.state, "hassaniya_examples", None)
+            ),
             storage=S3Storage(settings),
             settings=settings,
         )

@@ -41,7 +41,13 @@ Always from `backend/` (the `.env` file is read from the current directory):
     uv run uvicorn coach.main:create_app --factory --host 0.0.0.0 --port 8000 2>&1 | tee ../backend.log
 
 - `--host 0.0.0.0` is needed so the phone can reach it over the LAN. Use `127.0.0.1` if you only use an emulator.
-- Startup creates the MinIO bucket, seeds the scenarios, and logs a warning for every Hassaniya example with `reviewed: false`.
+- Startup creates the MinIO bucket, seeds the scenarios, and logs a warning when Hassaniya examples have `reviewed: false` or when none is reviewed. The `coach` log lines go to the console. A healthy start prints:
+
+        WARNING coach.ai.hassaniya: no reviewed Hassaniya examples: help explanations are unguided
+        INFO coach: seeded 1 scenario file(s)
+        INFO:     Application startup complete.
+
+  (each `coach` line is prefixed by a timestamp). A malformed `hassaniya_examples.yaml` or a `COACH_MODEL`/`TUTOR_MODEL` missing from `MODEL_PRICES` stops the start with a clear message.
 - Check it: `curl -s -o /dev/null -w "%{http_code}\n" localhost:8000/docs` should print `200`.
 - `DEV_AUTH=true` enables `POST /dev/login`, which the app uses to sign in (no real accounts yet).
 
@@ -62,6 +68,13 @@ Without `--dart-define` the app uses `http://localhost:8000`, which only works o
 
 Release builds do **not** allow cleartext HTTP (the permission is only in the debug manifest), so
 a release APK needs HTTPS. The tunnels give you that.
+
+> **Warning: exposure.** While a tunnel is up, anyone who has its URL can reach your machine. With
+> `DEV_AUTH=true` they can create users through the API tunnel and spend your Azure and Anthropic money.
+> The MinIO tunnel is protected only by the storage credentials, which default to `minio` / `minio12345`.
+> So: keep tunnels up only during the test, do not share or post the URLs, change `MINIO_ROOT_USER` /
+> `MINIO_ROOT_PASSWORD` (docker compose) and `S3_KEY` / `S3_SECRET` (`backend/.env`) before tunnelling,
+> and stop both tunnels (Ctrl+C) when you are done.
 
 1. Tunnel the API: `cloudflared tunnel --url http://localhost:8000` and note the `https://....trycloudflare.com` URL.
 2. Tunnel MinIO in a second terminal: `cloudflared tunnel --url http://localhost:9000` and note its URL.
@@ -141,7 +154,7 @@ Adjust the `uv` path to the output of `which uv`.
 Goal: prove the core loop on a real phone over mobile data.
 
 1. `docker compose up -d`, then start both tunnels (section 2.4, steps 1-2). Put the MinIO tunnel URL in `S3_PUBLIC_ENDPOINT`.
-2. Start the backend and keep the log: `uv run uvicorn coach.main:create_app --factory --host 0.0.0.0 --port 8000 2>&1 | tee ../backend.log`. Confirm the Hassaniya warning count matches what you expect.
+2. Start the backend and keep the log: `uv run uvicorn coach.main:create_app --factory --host 0.0.0.0 --port 8000 2>&1 | tee ../backend.log`. Confirm the Hassaniya warnings match what you expect, and that `seeded` is printed.
 3. Build and install the release APK against the API tunnel URL (section 2.4, step 4). Turn Wi-Fi off on the phone.
 4. First launch: the consent screen appears. Accept.
 5. Pick the scenario "À la banque" and start.
@@ -172,10 +185,10 @@ Compare `ai_cost_usd` with `SESSION_COST_CAP_USD` (in `.env`). Feedback generati
 
 ### 8.2 Median turn latency
 
-Each learner turn logs one line:
-`turn done session_id=<id> stt_ms=<n> llm_ms=<n> tts_ms=<n> total_ms=<n>`. With the log saved in `backend.log` (section 7, step 2), the median `total_ms`:
+Each learner turn logs one line, for example:
+`2026-12-05 12:30:01,234 INFO coach.conversation: turn done session_id=<id> stt_ms=<n> llm_ms=<n> tts_ms=<n> total_ms=<n>`. With the log saved in `backend.log` (section 7, step 2), the median `total_ms`:
 
-    grep -o 'total_ms=[0-9]*' backend.log | cut -d= -f2 | sort -n | awk '{a[NR]=$1} END{print NR" turns, median total_ms = " ((NR%2)?a[(NR+1)/2]:(a[NR/2]+a[NR/2+1])/2)}'
+    grep 'turn done' backend.log | grep -o 'total_ms=[0-9]*' | cut -d= -f2 | sort -n | awk '{a[NR]=$1} END{print NR" turns, median total_ms = " ((NR%2)?a[(NR+1)/2]:(a[NR/2]+a[NR/2+1])/2)}'
 
 For the median of one stage, replace `total_ms` with `stt_ms`, `llm_ms` or `tts_ms`.
 

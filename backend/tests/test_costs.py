@@ -1,4 +1,3 @@
-import logging
 from types import SimpleNamespace
 
 import pytest
@@ -38,19 +37,17 @@ def test_stt_tts_cost():
     assert tts_cost(1_000_000, s) == pytest.approx(15.0)
 
 
-def test_load_examples_warns_on_unreviewed(tmp_path, caplog):
+def test_load_examples_parses_reviewed_flag(tmp_path):
     f = tmp_path / "ex.yaml"
     f.write_text(
         "- question: q1\n  answer: a1\n  phrase_to_try: p1\n  reviewed: false\n"
         "- question: q2\n  answer: a2\n  phrase_to_try: p2\n  reviewed: true\n"
     )
-    with caplog.at_level(logging.WARNING):
-        ex = load_examples(f)
+    ex = load_examples(f)
     assert ex == [
         HassaniyaExample("q1", "a1", "p1", False),
         HassaniyaExample("q2", "a2", "p2", True),
     ]
-    assert "unreviewed" in caplog.text
 
 
 def test_default_examples_file_loads():

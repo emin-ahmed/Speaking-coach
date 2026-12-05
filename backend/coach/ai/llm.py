@@ -6,7 +6,7 @@ from pydantic import BaseModel, ValidationError
 
 from coach.ai import prompts
 from coach.ai.context import ConversationContext
-from coach.ai.hassaniya import load_examples
+from coach.ai.hassaniya import HassaniyaExample
 from coach.ai.schemas import CoachReply, Feedback, HelpReply, Hint, PhraseGloss
 from coach.config import Settings
 from coach.costs import MODEL_PRICES, llm_cost
@@ -75,8 +75,14 @@ _CLIENT_OPTS = {"timeout": anthropic.Timeout(DEFAULT_TIMEOUT_S, connect=5.0), "m
 
 
 class ClaudeLLM:
-    def __init__(self, settings: Settings, client: anthropic.Anthropic | None = None):
+    def __init__(
+        self,
+        settings: Settings,
+        client: anthropic.Anthropic | None = None,
+        examples: list[HassaniyaExample] | None = None,
+    ):
         self.settings = settings
+        self.examples = examples or []  # loaded once at startup (main.py lifespan)
         self._client = client
 
     @property
@@ -153,7 +159,7 @@ class ClaudeLLM:
         value, cost = self._call(
             self.settings.tutor_model,
             HelpReply,
-            prompts.help_prompt(ctx, load_examples()),
+            prompts.help_prompt(ctx, self.examples),
             messages,
             "low",
         )

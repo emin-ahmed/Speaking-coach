@@ -16,6 +16,17 @@ MODEL_PRICES = {
 }
 
 
+def validate_models(s: Settings) -> None:
+    """Fail at startup, not after a paid call, when a configured model has no price."""
+    for field in ("coach_model", "tutor_model"):
+        model = getattr(s, field)
+        if model not in MODEL_PRICES:
+            raise ValueError(
+                f"{field.upper()}={model!r} has no entry in MODEL_PRICES "
+                f"(known: {', '.join(MODEL_PRICES)}); add its price in coach/costs.py"
+            )
+
+
 def llm_cost(model: str, usage) -> float:
     price = MODEL_PRICES[model]  # KeyError on unknown model, on purpose
     cache_read = getattr(usage, "cache_read_input_tokens", None) or 0
