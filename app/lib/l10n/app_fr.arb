@@ -1,0 +1,28 @@
+{
+  "@@locale": "fr",
+  "appTitle": "Coach de conversation",
+  "loading": "Chargement…",
+  "retry": "Réessayer",
+  "errorGeneric": "Une erreur est survenue. Vérifiez votre connexion.",
+  "consentTitle": "Avant de commencer",
+  "consentBody": "Vos conversations sont enregistrées pour que le coach puisse vous comprendre et corriger vos erreurs.\n\nL'audio est supprimé automatiquement après 30 jours.\n\nVous pouvez supprimer vos enregistrements ou votre compte à tout moment.",
+  "consentAccept": "J'accepte",
+  "homeTitle": "Pratiquer",
+  "languageFrench": "Français",
+  "languageEnglish": "English",
+  "reviewCardTitle": "{count, plural, =1{Réviser 1 erreur, environ {minutes} min} other{Réviser {count} erreurs, environ {minutes} min}}",
+  "@reviewCardTitle": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "minutes": {"type": "int"}
+    }
+  },
+  "notebookLink": "Mon carnet d'erreurs",
+  "scenariosTitle": "Choisissez une situation",
+  "scenariosEmpty": "Bientôt disponible",
+  "sessionStartFailed": "Impossible de démarrer la conversation.",
+  "sessionTitle": "Conversation",
+  "feedbackTitle": "Bilan",
+  "notebookTitle": "Carnet d'erreurs",
+  "reviewTitle": "Révision"
+}
