@@ -127,6 +127,13 @@ def lock_session(db: Session, session_id: uuid.UUID) -> PracticeSession:
     return session
 
 
+def _charge_no_speech(db: Session, session: PracticeSession, transcript, p: Providers) -> None:
+    """The transcription was paid for even though no turn is stored: keep its cost, then 422."""
+    add_cost(session, stt_cost(transcript.audio_seconds, p.settings), p.settings)
+    db.commit()
+    raise NoSpeech
+
+
 def _existing_pair(
     db: Session, session_id: uuid.UUID, client_turn_id: uuid.UUID
 ) -> tuple[Turn, Turn, bool] | None:
@@ -207,7 +214,7 @@ def learner_turn(
     transcript = p.transcriber.transcribe(wav, locale)
     stt_ms = _ms(t)
     if not transcript.text.strip():
-        raise NoSpeech
+        _charge_no_speech(db, session, transcript, p)
 
     idx = turns[-1].idx + 1 if turns else 0
     learner = Turn(
@@ -297,7 +304,7 @@ def help_turn(
         stt_ms = _ms(t)
         question = transcript.text.strip()
         if not question:
-            raise NoSpeech
+            _charge_no_speech(db, session, transcript, p)
         stt = stt_cost(transcript.audio_seconds, p.settings)
     else:
         question = text.strip()

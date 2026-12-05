@@ -248,3 +248,14 @@ def test_repeat_cached_allowed_at_cost_cap(client, user, providers, db, settings
     r2 = client.post(f"/sessions/{sid}/repeat", headers=auth_headers(user))
     assert r2.status_code == 200 and r2.json() == r1.json()
     assert len(providers.synthesizer.calls) == n
+
+
+def test_help_no_speech_counts_stt_cost(client, user, clip, providers, db, settings):
+    started = start(client, user)["session"]
+    sid, cost = started["id"], started["ai_cost_usd"]
+    providers.transcriber.texts = [""]
+    r = post_help(client, user, sid, audio=clip)
+    assert r.status_code == 422 and r.json() == {"error": "no_speech"}
+    db.expire_all()
+    spent = float(db.get(PracticeSession, uuid.UUID(sid)).ai_cost_usd) - cost
+    assert spent == pytest.approx(settings.stt_usd_per_minute / 60, abs=1e-5)

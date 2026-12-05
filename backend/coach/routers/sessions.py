@@ -58,7 +58,8 @@ def post_turn(
     p: Providers = Depends(get_providers),
 ):
     session = get_owned_session(db, session_id, user)
-    # One byte over the cap is enough to reject; never buffer more than that.
+    # Read at most cap+1 bytes: one byte over is enough to reject. Starlette has already spooled
+    # the whole body to a temp file by now, so the size limit must also be enforced at the proxy.
     data = audio.file.read(conversation.MAX_UPLOAD_BYTES + 1)
     learner, coach, complete = conversation.learner_turn(db, session, client_turn_id, data, p)
     return TurnPairOut(

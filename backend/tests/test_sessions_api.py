@@ -107,15 +107,28 @@ def test_turn_retry_is_idempotent(client, user, clip, providers, db):
 
 def test_no_speech_returns_422_and_stores_nothing(client, user, clip, providers, db):
     started = start(client, user)["session"]
-    sid, cost = started["id"], started["ai_cost_usd"]
+    sid = started["id"]
     providers.transcriber.texts = [""]
     r = post_turn(client, user, sid, clip)
     assert r.status_code == 422 and r.json() == {"error": "no_speech"}
     assert providers.llm.calls == []
-    assert_nothing_stored(db, providers, sid, cost_before=cost)
+    # The transcription was paid for, so its cost is kept (see test_no_speech_counts_stt_cost).
+    assert_nothing_stored(db, providers, sid)
     r = post_turn(client, user, sid, b"garbage bytes, not audio")
     assert r.status_code == 422 and r.json()["error"] == "no_speech"
-    assert_nothing_stored(db, providers, sid, cost_before=cost)
+    assert_nothing_stored(db, providers, sid)
+
+
+def test_no_speech_counts_stt_cost(client, user, clip, providers, db, settings):
+    started = start(client, user)["session"]
+    sid, cost = started["id"], started["ai_cost_usd"]
+    providers.transcriber.texts = ["", "  "]
+    for _ in range(2):
+        assert post_turn(client, user, sid, clip).status_code == 422
+    db.expire_all()
+    spent = float(db.get(PracticeSession, uuid.UUID(sid)).ai_cost_usd) - cost
+    assert spent == pytest.approx(2 * settings.stt_usd_per_minute / 60, abs=1e-5)
+    assert count_turns(db, sid) == 1
 
 
 def test_audio_too_long_rejected(client, user, long_clip, providers):
