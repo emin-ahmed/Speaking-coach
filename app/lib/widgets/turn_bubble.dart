@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../api/models.dart';
 import '../l10n/app_localizations.dart';
 
+final _arabic = RegExp(r'[\u0600-\u06FF]');
+
 class TurnBubble extends StatelessWidget {
   const TurnBubble({super.key, required this.turn});
   final Turn turn;
@@ -19,9 +21,9 @@ class TurnBubble extends StatelessWidget {
         : scheme.surfaceContainerHighest;
     final l10n = AppLocalizations.of(context);
 
-    // The help explanation is Arabic; the rest is the practice language.
+    // Help turns are Arabic (the explanation, or what the learner typed).
     Widget text = Text(turn.text);
-    if (isHelp && turn.speaker == 'coach') {
+    if (isHelp && _arabic.hasMatch(turn.text)) {
       text = Directionality(
         textDirection: TextDirection.rtl,
         child: SizedBox(width: double.infinity, child: text),

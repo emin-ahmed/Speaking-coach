@@ -72,7 +72,12 @@ class _HelpSheetState extends ConsumerState<HelpSheet> {
     final l10n = AppLocalizations.of(context);
     final notifier = ref.read(convProvider(widget.args).notifier);
     final phase = ref.watch(convProvider(widget.args).select((s) => s.phase));
-    final micOk = !_sending && (phase == Phase.idle || phase == Phase.playing);
+    // Stays enabled while recording, or the release event never arrives.
+    final micOk =
+        !_sending &&
+        (phase == Phase.idle ||
+            phase == Phase.playing ||
+            phase == Phase.recording);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -114,7 +119,7 @@ class _HelpSheetState extends ConsumerState<HelpSheet> {
               MicButton(
                 size: 48,
                 enabled: micOk,
-                recording: false,
+                recording: phase == Phase.recording,
                 onStart: () => notifier.startRecording(help: true),
                 onStop: () async {
                   final navigator = Navigator.of(context);

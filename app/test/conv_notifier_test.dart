@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:speaking_coach/api/api_client.dart';
+import 'package:speaking_coach/api/models.dart';
 import 'package:speaking_coach/audio/player.dart';
 import 'package:speaking_coach/audio/recorder.dart';
 import 'package:speaking_coach/auth/auth.dart';
@@ -17,21 +19,49 @@ class FakeRecorder implements ClipRecorder {
   final String path;
   Duration duration;
   bool allowed = true;
+  int stops = 0;
 
   @override
   Future<bool> start() async => allowed;
   @override
-  Future<RecordedClip?> stop() async => RecordedClip(path, duration);
+  Future<RecordedClip?> stop() async {
+    stops++;
+    return RecordedClip(path, duration);
+  }
+
   @override
   Future<void> dispose() async {}
 }
 
 class FakePlayer implements AudioQueue {
   final played = <List<String>>[];
+  int stops = 0;
+  // When true, play() stays pending until stop() (like real playback).
+  bool hold = false;
+  final _open = <Completer<void>>[];
+
   @override
-  Future<void> play(List<String> urls) async => played.add(urls);
+  Future<void> play(List<String> urls) async {
+    played.add(urls);
+    if (!hold) return;
+    final c = Completer<void>();
+    _open.add(c);
+    await c.future;
+  }
+
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    stops++;
+    final done = [..._open];
+    _open.clear();
+    // The real player completes play() a little after stop() returns.
+    Timer(Duration.zero, () {
+      for (final c in done) {
+        if (!c.isCompleted) c.complete();
+      }
+    });
+  }
+
   @override
   Future<void> dispose() async {}
 }
@@ -53,6 +83,7 @@ void main() {
   late List<http.BaseRequest> requests;
   late List<String> bodies;
   late int failuresLeft;
+  String? errorCode;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('conv');
@@ -62,6 +93,7 @@ void main() {
     requests = [];
     bodies = [];
     failuresLeft = 1;
+    errorCode = null;
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
@@ -77,6 +109,20 @@ void main() {
             allowMalformed: true,
           ),
         );
+        if (req.url.path.endsWith('/repeat')) {
+          return http.StreamedResponse(
+            Stream.value(utf8.encode('{"audio_url":"http://a/slow.mp3"}')),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (errorCode != null) {
+          return http.StreamedResponse(
+            Stream.value(utf8.encode('{"error":"$errorCode"}')),
+            422,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         if (failuresLeft-- > 0) throw const SocketException('offline');
         final res = jsonEncode({
           'learner': turnJson(1, 'learner'),
@@ -154,5 +200,70 @@ void main() {
     await c.read(convProvider(args).notifier).startRecording();
     expect(n.read().phase, Phase.idle);
     expect(n.read().message, ConvMessage.micPermission);
+  });
+
+  test('repeat during playback does not end playback early', () async {
+    player.hold = true;
+    final c = makeContainer();
+    final args = ConvArgs('s1', [
+      Turn(
+        id: 'o',
+        idx: 0,
+        speaker: 'coach',
+        kind: 'coach',
+        text: 'Bonjour',
+        audioUrl: 'http://a/0.mp3',
+      ),
+    ]);
+    final n = c.listen(convProvider(args), (_, _) {});
+    await Future<void>.delayed(Duration.zero);
+    expect(n.read().phase, Phase.playing);
+
+    final repeating = c.read(convProvider(args).notifier).repeat();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // The first playback was stopped; only the repeat is still playing.
+    expect(player.played.last, ['http://a/slow.mp3']);
+    expect(n.read().phase, Phase.playing);
+    player
+      .._open.forEach((c) => c.complete())
+      .._open.clear();
+    await repeating;
+  });
+
+  test('leaving the screen stops recording and uploads nothing', () async {
+    final c = makeContainer();
+    const args = ConvArgs('s1');
+    final n = c.listen(convProvider(args), (_, _) {});
+    await c.read(convProvider(args).notifier).startRecording();
+    expect(n.read().phase, Phase.recording);
+    n.close();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(recorder.stops, 1);
+    expect(player.stops, 1);
+    expect(requests, isEmpty);
+    expect(clip.existsSync(), isFalse);
+  });
+
+  test('a failed upload that cannot be retried deletes the clip', () async {
+    errorCode = 'no_speech';
+    final c = makeContainer();
+    const args = ConvArgs('s1');
+    final n = c.listen(convProvider(args), (_, _) {});
+    final notifier = c.read(convProvider(args).notifier);
+    await notifier.startRecording();
+    await notifier.stopRecording();
+    expect(n.read().message, ConvMessage.noSpeech);
+    expect(clip.existsSync(), isFalse);
+  });
+
+  test('release overlapping the auto-stop stops the recorder once', () async {
+    final c = makeContainer();
+    const args = ConvArgs('s1');
+    c.listen(convProvider(args), (_, _) {});
+    final notifier = c.read(convProvider(args).notifier);
+    await notifier.startRecording();
+    await Future.wait([notifier.stopRecording(), notifier.stopRecording()]);
+    expect(recorder.stops, 1);
   });
 }

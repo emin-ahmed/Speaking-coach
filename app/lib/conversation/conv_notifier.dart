@@ -28,9 +28,8 @@ class ConvArgs {
   int get hashCode => sessionId.hashCode;
 }
 
-final convProvider = NotifierProvider.family<ConvNotifier, ConvState, ConvArgs>(
-  ConvNotifier.new,
-);
+final convProvider = NotifierProvider.autoDispose
+    .family<ConvNotifier, ConvState, ConvArgs>(ConvNotifier.new);
 
 class ConvNotifier extends Notifier<ConvState> {
   ConvNotifier(this.args);
@@ -40,17 +39,26 @@ class ConvNotifier extends Notifier<ConvState> {
   Timer? _autoStop;
   bool _starting = false;
   bool _releasedWhileStarting = false;
+  bool _stopping = false;
   bool _recordingForHelp = false;
+  int _playToken = 0;
   int _hintCount = 0;
   Future<FeedbackResult>? _ending;
 
   String get _base => '/sessions/${args.sessionId}';
-  ClipRecorder get _recorder => ref.read(clipRecorderProvider);
-  AudioQueue get _player => ref.read(audioQueueProvider);
+  late final ClipRecorder _recorder;
+  late final AudioQueue _player;
 
   @override
   ConvState build() {
-    ref.onDispose(() => _autoStop?.cancel());
+    _recorder = ref.read(clipRecorderProvider);
+    _player = ref.read(audioQueueProvider);
+    // Leaving the screen: stop everything, upload nothing.
+    ref.onDispose(() {
+      _autoStop?.cancel();
+      _player.stop();
+      if (_phase == Phase.recording) _discardRecording();
+    });
     final turns = args.initialTurns;
     final opening = turns.isEmpty ? null : turns.last.audioUrl;
     if (opening != null) {
@@ -62,15 +70,30 @@ class ConvNotifier extends Notifier<ConvState> {
     );
   }
 
-  void _dispatch(ConvEvent e) => state = reduce(state, e);
+  // Mirrors state.phase: state cannot be read inside onDispose.
+  Phase _phase = Phase.idle;
+
+  void _dispatch(ConvEvent e) {
+    state = reduce(state, e);
+    _phase = state.phase;
+  }
+
+  Future<void> _discardRecording() async {
+    try {
+      final clip = await _recorder.stop();
+      if (clip != null) _delete(clip.path);
+    } catch (_) {}
+  }
 
   Future<void> _play(List<String> urls) async {
+    final token = ++_playToken;
     try {
       await _player.play(urls);
     } catch (_) {
       // Playback problems are not worth blocking the lesson for.
     }
-    if (ref.mounted) _dispatch(const PlaybackDone());
+    // A stopped or replaced playback must not end the current one.
+    if (ref.mounted && token == _playToken) _dispatch(const PlaybackDone());
   }
 
   // ---- recording -------------------------------------------------------
@@ -102,9 +125,15 @@ class ConvNotifier extends Notifier<ConvState> {
       _releasedWhileStarting = true;
       return;
     }
-    if (state.phase != Phase.recording) return;
+    if (state.phase != Phase.recording || _stopping) return;
+    _stopping = true;
     _autoStop?.cancel();
-    final clip = await _recorder.stop();
+    final RecordedClip? clip;
+    try {
+      clip = await _recorder.stop();
+    } finally {
+      _stopping = false;
+    }
     if (!ref.mounted) return;
     if (clip == null || clip.duration < minClip) {
       if (clip != null) _delete(clip.path);
@@ -137,14 +166,17 @@ class ConvNotifier extends Notifier<ConvState> {
         ok = TurnOk([
           _turn(j['learner']),
           _turn(j['coach']),
-        ], j['scenario_complete'] as bool);
+        ], (j['scenario_complete'] as bool?) ?? false);
       }
       if (!ref.mounted) return;
       _delete(clip.path);
       _dispatch(ok);
       if (state.phase == Phase.playing) await _play([ok.turns.last.audioUrl!]);
     } catch (e) {
-      if (ref.mounted) _dispatch(Failed(e));
+      if (!ref.mounted) return;
+      _dispatch(Failed(e));
+      // Only a retryable failure keeps the clip for the resend.
+      if (state.phase != Phase.retry) _delete(clip.path);
     }
   }
 
@@ -252,5 +284,11 @@ class ConvNotifier extends Notifier<ConvState> {
 
   Turn _turn(Object? j) => Turn.fromJson(j as Map<String, dynamic>);
 
-  void _delete(String path) => File(path).delete().ignore();
+  void _delete(String path) {
+    try {
+      File(path).deleteSync();
+    } on FileSystemException {
+      // Already gone.
+    }
+  }
 }
