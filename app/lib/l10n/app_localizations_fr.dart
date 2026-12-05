@@ -75,4 +75,74 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get reviewTitle => 'Révision';
+
+  @override
+  String get noSpeech =>
+      'Je n\'ai rien entendu. Parlez plus près du micro et réessayez.';
+
+  @override
+  String get weakConnection =>
+      'Connexion faible. Appuyez sur Réessayer pour renvoyer votre message.';
+
+  @override
+  String get coachUnavailable =>
+      'Le coach est indisponible pour le moment. Réessayez dans un instant.';
+
+  @override
+  String get audioTooLong => 'Message trop long. Parlez moins d\'une minute.';
+
+  @override
+  String get micPermission =>
+      'Autorisez le micro dans les réglages pour parler.';
+
+  @override
+  String get holdToTalk => 'Maintenez pour parler';
+
+  @override
+  String get releaseToSend => 'Relâchez pour envoyer';
+
+  @override
+  String get sending => 'Envoi…';
+
+  @override
+  String get hintButton => 'Aide-moi';
+
+  @override
+  String get repeatButton => 'Répéter';
+
+  @override
+  String get finishButton => 'Terminer';
+
+  @override
+  String get askHelpButton => 'Question';
+
+  @override
+  String get helpSheetTitle => 'Posez votre question';
+
+  @override
+  String get helpFieldHint => 'Écrivez en arabe ou en lettres latines';
+
+  @override
+  String get helpSend => 'Envoyer';
+
+  @override
+  String get helpMicHint =>
+      'Maintenez le micro pour poser la question à voix haute';
+
+  @override
+  String get phraseToTry => 'À essayer';
+
+  @override
+  String get endingSession => 'Préparation du bilan…';
+
+  @override
+  String get endFailed =>
+      'Impossible de terminer la conversation. Vérifiez votre connexion.';
+
+  @override
+  String get sessionLost =>
+      'Cette conversation n\'est plus ouverte sur cet appareil.';
+
+  @override
+  String get backHome => 'Retour à l\'accueil';
 }

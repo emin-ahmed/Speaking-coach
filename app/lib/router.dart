@@ -81,8 +81,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'feedback',
-            builder: (_, state) =>
-                FeedbackScreen(sessionId: state.pathParameters['id']!),
+            builder: (_, state) => FeedbackScreen(
+              sessionId: state.pathParameters['id']!,
+              initial: state.extra is FeedbackResult
+                  ? state.extra as FeedbackResult
+                  : null,
+            ),
           ),
         ],
       ),

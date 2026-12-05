@@ -204,6 +204,132 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Révision'**
   String get reviewTitle;
+
+  /// No description provided for @noSpeech.
+  ///
+  /// In fr, this message translates to:
+  /// **'Je n\'ai rien entendu. Parlez plus près du micro et réessayez.'**
+  String get noSpeech;
+
+  /// No description provided for @weakConnection.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connexion faible. Appuyez sur Réessayer pour renvoyer votre message.'**
+  String get weakConnection;
+
+  /// No description provided for @coachUnavailable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le coach est indisponible pour le moment. Réessayez dans un instant.'**
+  String get coachUnavailable;
+
+  /// No description provided for @audioTooLong.
+  ///
+  /// In fr, this message translates to:
+  /// **'Message trop long. Parlez moins d\'une minute.'**
+  String get audioTooLong;
+
+  /// No description provided for @micPermission.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autorisez le micro dans les réglages pour parler.'**
+  String get micPermission;
+
+  /// No description provided for @holdToTalk.
+  ///
+  /// In fr, this message translates to:
+  /// **'Maintenez pour parler'**
+  String get holdToTalk;
+
+  /// No description provided for @releaseToSend.
+  ///
+  /// In fr, this message translates to:
+  /// **'Relâchez pour envoyer'**
+  String get releaseToSend;
+
+  /// No description provided for @sending.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoi…'**
+  String get sending;
+
+  /// No description provided for @hintButton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aide-moi'**
+  String get hintButton;
+
+  /// No description provided for @repeatButton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Répéter'**
+  String get repeatButton;
+
+  /// No description provided for @finishButton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminer'**
+  String get finishButton;
+
+  /// No description provided for @askHelpButton.
+  ///
+  /// In fr, this message translates to:
+  /// **'Question'**
+  String get askHelpButton;
+
+  /// No description provided for @helpSheetTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Posez votre question'**
+  String get helpSheetTitle;
+
+  /// No description provided for @helpFieldHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Écrivez en arabe ou en lettres latines'**
+  String get helpFieldHint;
+
+  /// No description provided for @helpSend.
+  ///
+  /// In fr, this message translates to:
+  /// **'Envoyer'**
+  String get helpSend;
+
+  /// No description provided for @helpMicHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Maintenez le micro pour poser la question à voix haute'**
+  String get helpMicHint;
+
+  /// No description provided for @phraseToTry.
+  ///
+  /// In fr, this message translates to:
+  /// **'À essayer'**
+  String get phraseToTry;
+
+  /// No description provided for @endingSession.
+  ///
+  /// In fr, this message translates to:
+  /// **'Préparation du bilan…'**
+  String get endingSession;
+
+  /// No description provided for @endFailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impossible de terminer la conversation. Vérifiez votre connexion.'**
+  String get endFailed;
+
+  /// No description provided for @sessionLost.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette conversation n\'est plus ouverte sur cet appareil.'**
+  String get sessionLost;
+
+  /// No description provided for @backHome.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retour à l\'accueil'**
+  String get backHome;
 }
 
 class _AppLocalizationsDelegate

@@ -13,8 +13,12 @@
   "reviewCardTitle": "{count, plural, =1{Réviser 1 erreur, environ {minutes} min} other{Réviser {count} erreurs, environ {minutes} min}}",
   "@reviewCardTitle": {
     "placeholders": {
-      "count": {"type": "int"},
-      "minutes": {"type": "int"}
+      "count": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
     }
   },
   "notebookLink": "Mon carnet d'erreurs",
@@ -24,5 +28,26 @@
   "sessionTitle": "Conversation",
   "feedbackTitle": "Bilan",
   "notebookTitle": "Carnet d'erreurs",
-  "reviewTitle": "Révision"
+  "reviewTitle": "Révision",
+  "noSpeech": "Je n'ai rien entendu. Parlez plus près du micro et réessayez.",
+  "weakConnection": "Connexion faible. Appuyez sur Réessayer pour renvoyer votre message.",
+  "coachUnavailable": "Le coach est indisponible pour le moment. Réessayez dans un instant.",
+  "audioTooLong": "Message trop long. Parlez moins d'une minute.",
+  "micPermission": "Autorisez le micro dans les réglages pour parler.",
+  "holdToTalk": "Maintenez pour parler",
+  "releaseToSend": "Relâchez pour envoyer",
+  "sending": "Envoi…",
+  "hintButton": "Aide-moi",
+  "repeatButton": "Répéter",
+  "finishButton": "Terminer",
+  "askHelpButton": "Question",
+  "helpSheetTitle": "Posez votre question",
+  "helpFieldHint": "Écrivez en arabe ou en lettres latines",
+  "helpSend": "Envoyer",
+  "helpMicHint": "Maintenez le micro pour poser la question à voix haute",
+  "phraseToTry": "À essayer",
+  "endingSession": "Préparation du bilan…",
+  "endFailed": "Impossible de terminer la conversation. Vérifiez votre connexion.",
+  "sessionLost": "Cette conversation n'est plus ouverte sur cet appareil.",
+  "backHome": "Retour à l'accueil"
 }
