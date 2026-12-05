@@ -9,10 +9,19 @@ import '../home_providers.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/review_card.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
-  Future<void> _start(BuildContext context, WidgetRef ref, Scenario s) async {
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  bool _starting = false;
+
+  Future<void> _start(Scenario s) async {
+    if (_starting) return;
+    setState(() => _starting = true);
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
@@ -33,11 +42,13 @@ class HomeScreen extends ConsumerWidget {
       }
     } on NetworkError {
       messenger.showSnackBar(SnackBar(content: Text(l10n.errorGeneric)));
+    } finally {
+      if (mounted) setState(() => _starting = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final language = ref.watch(practiceLanguageProvider);
     final scenarios = ref.watch(scenariosProvider(language));
@@ -48,7 +59,7 @@ class HomeScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.menu_book),
             tooltip: l10n.notebookLink,
-            onPressed: () => context.go('/notebook'),
+            onPressed: () => context.push('/notebook'),
           ),
         ],
       ),
@@ -66,11 +77,6 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           ReviewCard(language: language),
-          TextButton.icon(
-            icon: const Icon(Icons.menu_book),
-            label: Text(l10n.notebookLink),
-            onPressed: () => context.go('/notebook'),
-          ),
           const SizedBox(height: 8),
           Text(
             l10n.scenariosTitle,
@@ -106,7 +112,7 @@ class HomeScreen extends ConsumerWidget {
                           child: ListTile(
                             title: Text(s.title),
                             subtitle: Text(s.goal),
-                            onTap: () => _start(context, ref, s),
+                            onTap: _starting ? null : () => _start(s),
                           ),
                         ),
                     ],

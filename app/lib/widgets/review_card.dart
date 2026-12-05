@@ -21,7 +21,7 @@ class ReviewCard extends ConsumerWidget {
         leading: const Icon(Icons.replay),
         title: Text(l10n.reviewCardTitle(summary.dueCount, summary.minutes)),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => context.go('/review'),
+        onTap: () => context.push('/review'),
       ),
     );
   }

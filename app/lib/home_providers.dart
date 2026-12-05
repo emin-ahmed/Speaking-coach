@@ -16,7 +16,7 @@ class PracticeLanguage extends Notifier<String> {
   Future<void> _load() async {
     try {
       final v = await ref.read(secureStorageProvider).read(key: _languageKey);
-      if (v == 'fr' || v == 'en') state = v!;
+      if (ref.mounted && (v == 'fr' || v == 'en')) state = v!;
     } catch (_) {
       // Storage unavailable: keep the default.
     }
