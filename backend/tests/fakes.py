@@ -34,6 +34,11 @@ class MemoryStorage:
         for k in keys:
             self.objects.pop(k, None)
 
+    def delete_prefix(self, prefix: str) -> int:
+        keys = [k for k in self.objects if k.startswith(prefix)]
+        self.delete(keys)
+        return len(keys)
+
 
 class FakeLLM:
     """Configurable LLM stand-in; records (method, args) in `calls`."""

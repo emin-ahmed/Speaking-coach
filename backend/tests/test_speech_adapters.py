@@ -160,3 +160,19 @@ def test_s3_storage_roundtrip():
     assert httpx.get(storage.url(key)).content == b"hello"
     storage.delete([key])
     assert httpx.get(storage.url(key)).status_code == 404
+
+
+@pytest.mark.integration
+def test_s3_delete_prefix_roundtrip():
+    storage = S3Storage(make_settings())
+    storage.ensure_bucket()
+    prefix = f"test/{uuid.uuid4()}/"
+    for i in range(3):
+        storage.put(f"{prefix}{i}.bin", b"x", "application/octet-stream")
+    keep = f"test/{uuid.uuid4()}/keep.bin"
+    storage.put(keep, b"y", "application/octet-stream")
+    assert storage.delete_prefix(prefix) == 3
+    assert httpx.get(storage.url(f"{prefix}0.bin")).status_code == 404
+    assert httpx.get(storage.url(keep)).content == b"y"
+    assert storage.delete_prefix(prefix) == 0
+    storage.delete([keep])

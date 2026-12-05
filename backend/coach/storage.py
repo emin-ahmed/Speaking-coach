@@ -11,6 +11,7 @@ class Storage(Protocol):
     def put(self, key: str, data: bytes, content_type: str) -> None: ...
     def url(self, key: str, expires_s: int = 3600) -> str: ...
     def delete(self, keys: list[str]) -> None: ...
+    def delete_prefix(self, prefix: str) -> int: ...
 
 
 class S3Storage:
@@ -52,3 +53,13 @@ class S3Storage:
         # Per-key delete: batch DeleteObjects requires Content-MD5, which MinIO enforces.
         for key in keys:
             self._client.delete_object(Bucket=self.bucket, Key=key)
+
+    def delete_prefix(self, prefix: str) -> int:
+        """Delete every object under `prefix`; returns how many were removed."""
+        count = 0
+        paginator = self._client.get_paginator("list_objects_v2")
+        for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):
+            keys = [o["Key"] for o in page.get("Contents", [])]
+            self.delete(keys)
+            count += len(keys)
+        return count
