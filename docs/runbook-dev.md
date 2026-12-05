@@ -93,7 +93,7 @@ Read by `coach/config.py`. "Required" means the backend refuses to start without
 | `S3_ENSURE_BUCKET` | no | `true` | Create the bucket at startup |
 | `AZURE_SPEECH_KEY` | yes | none | Azure Speech key (STT, pronunciation, TTS). Empty works only for tests |
 | `AZURE_SPEECH_REGION` | yes | none | e.g. `westeurope` |
-| `ANTHROPIC_API_KEY` | for real use | none | Claude calls. Not in Settings: the Anthropic SDK reads it from the environment, or use `ant auth login` |
+| `ANTHROPIC_API_KEY` | for real use | none | Claude calls. Read from `backend/.env` (or the shell environment); if unset, the SDK falls back to `ant auth login` credentials |
 | `OPENAI_API_KEY` | no | none | Only if `TRANSCRIBER=openai` |
 | `OPENAI_TRANSCRIBE_MODEL` | no | `gpt-4o-transcribe` | OpenAI STT model |
 | `TRANSCRIBER` | no | `azure` | `azure` or `openai` (Task 4 decision) |

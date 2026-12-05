@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     azure_speech_key: str
     azure_speech_region: str
     openai_api_key: str | None = None
+    # Optional: when unset, the Anthropic SDK uses its own credentials (ANTHROPIC_API_KEY in the
+    # process environment, or `ant auth login`). pydantic-settings does not export .env to os.environ.
+    anthropic_api_key: str | None = None
     openai_transcribe_model: str = "gpt-4o-transcribe"
     azure_voice_fr: str = "fr-FR-DeniseNeural"
     azure_voice_en: str = "en-US-JennyNeural"

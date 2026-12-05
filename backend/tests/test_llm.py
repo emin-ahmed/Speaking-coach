@@ -131,3 +131,16 @@ def test_missing_parsed_output_raises_llm_error():
 def test_live_coach_reply():
     r = ClaudeLLM(make_settings()).coach_reply(ctx())
     assert r.value.reply.strip()
+
+
+def test_api_key_from_settings_reaches_client(monkeypatch):
+    # A key set only in backend/.env lands in Settings, not os.environ: it must still reach the SDK.
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    llm = ClaudeLLM(make_settings(anthropic_api_key="sk-ant-from-settings"))
+    assert llm.client.api_key == "sk-ant-from-settings"
+
+
+def test_client_falls_back_to_sdk_credentials_without_key(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-from-env")
+    llm = ClaudeLLM(make_settings())
+    assert llm.client.api_key == "sk-ant-from-env"

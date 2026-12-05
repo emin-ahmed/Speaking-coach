@@ -76,9 +76,11 @@ class ClaudeLLM:
 
     @property
     def client(self) -> anthropic.Anthropic:
-        # Lazy: credentials resolve from the environment only when first needed.
+        # Lazy: credentials resolve only when first needed. A key in Settings (backend/.env) wins;
+        # otherwise the SDK finds its own (environment variable or `ant auth login`).
         if self._client is None:
-            self._client = anthropic.Anthropic()
+            key = self.settings.anthropic_api_key
+            self._client = anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
         return self._client
 
     def _call(
