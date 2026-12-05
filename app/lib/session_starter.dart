@@ -20,9 +20,9 @@ class SessionStarter extends Notifier<bool> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     try {
-      final res = await ref.read(apiClientProvider).post('/sessions', {
-        'scenario_id': scenarioId,
-      });
+      final res = await ref
+          .read(apiClientProvider)
+          .post('/sessions', body: {'scenario_id': scenarioId});
       final start = SessionStart.fromJson(res);
       router.go('/session/${start.session.id}', extra: start);
     } on ApiError catch (e) {

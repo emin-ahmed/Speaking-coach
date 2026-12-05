@@ -187,6 +187,37 @@ void main() {
     },
   );
 
+  test('Terminer in the retry phase deletes the pending clip', () async {
+    final c = makeContainer();
+    const args = ConvArgs('s1');
+    final n = c.listen(convProvider(args), (_, _) {});
+    final notifier = c.read(convProvider(args).notifier);
+    await notifier.startRecording();
+    await notifier.stopRecording();
+    expect(n.read().phase, Phase.retry);
+    expect(clip.existsSync(), isTrue);
+    await notifier.finish();
+    expect(n.read().phase, Phase.ended);
+    expect(clip.existsSync(), isFalse);
+  });
+
+  test(
+    'leaving the screen in the retry phase deletes the pending clip',
+    () async {
+      final c = makeContainer();
+      const args = ConvArgs('s1');
+      final sub = c.listen(convProvider(args), (_, _) {});
+      final notifier = c.read(convProvider(args).notifier);
+      await notifier.startRecording();
+      await notifier.stopRecording();
+      expect(sub.read().phase, Phase.retry);
+      expect(clip.existsSync(), isTrue);
+      sub.close(); // autoDispose: the screen is gone
+      await Future<void>.delayed(Duration.zero);
+      expect(clip.existsSync(), isFalse);
+    },
+  );
+
   test('clips under half a second are discarded without upload', () async {
     recorder.duration = const Duration(milliseconds: 300);
     final c = makeContainer();

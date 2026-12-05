@@ -58,6 +58,10 @@ class ConvNotifier extends Notifier<ConvState> {
       _autoStop?.cancel();
       _player.stop();
       if (_phase == Phase.recording) _discardRecording();
+      // A clip waiting for "Réessayer" is never resent once the screen is gone.
+      if (_phase == Phase.retry && _pendingPath != null) {
+        _delete(_pendingPath!);
+      }
     });
     final turns = args.initialTurns;
     final opening = turns.isEmpty ? null : turns.last.audioUrl;
@@ -73,9 +77,13 @@ class ConvNotifier extends Notifier<ConvState> {
   // Mirrors state.phase: state cannot be read inside onDispose.
   Phase _phase = Phase.idle;
 
+  // Mirrors state.pending, for the same reason.
+  String? _pendingPath;
+
   void _dispatch(ConvEvent e) {
     state = reduce(state, e);
     _phase = state.phase;
+    _pendingPath = state.pending?.path;
   }
 
   Future<void> _discardRecording() async {
@@ -277,6 +285,9 @@ class ConvNotifier extends Notifier<ConvState> {
       final clip = await _recorder.stop();
       if (clip != null) _delete(clip.path);
     }
+    if (state.phase == Phase.retry && state.pending != null) {
+      _delete(state.pending!.path);
+    }
     if (ref.mounted) _dispatch(const End());
   }
 
@@ -284,7 +295,9 @@ class ConvNotifier extends Notifier<ConvState> {
   Future<FeedbackResult> endSession() {
     return _ending ??= () async {
       try {
-        final j = await ref.read(apiClientProvider).post('$_base/end');
+        final j = await ref
+            .read(apiClientProvider)
+            .post('$_base/end', timeout: longTimeout);
         return FeedbackResult.fromJson(j);
       } finally {
         _ending = null;

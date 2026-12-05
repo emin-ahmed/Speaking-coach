@@ -104,5 +104,35 @@
         "type": "int"
       }
     }
-  }
+  },
+  "limitDuration": "Temps écoulé",
+  "limitTurns": "Nombre maximum de tours atteint",
+  "limitCost": "Limite de la séance atteinte",
+  "helpTooLong": "Question trop longue. Raccourcissez-la (500 caractères au maximum).",
+  "feedbackScoreOutOf": "{value}/100",
+  "@feedbackScoreOutOf": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsTitle": "Réglages",
+  "settingsTooltip": "Réglages",
+  "settingsPrivacyTitle": "Mes données",
+  "deleteRecordings": "Supprimer mes enregistrements",
+  "deleteRecordingsConfirm": "Vos enregistrements audio seront supprimés. Vos textes et votre carnet restent.",
+  "deleteRecordingsDone": "{count, plural, =0{Aucun enregistrement à supprimer} =1{1 enregistrement supprimé} other{{count} enregistrements supprimés}}",
+  "@deleteRecordingsDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAccount": "Supprimer mon compte",
+  "deleteAccountConfirm": "Votre compte, vos conversations, votre carnet et vos enregistrements seront supprimés définitivement.",
+  "deleteFailed": "La suppression a échoué. Vérifiez votre connexion et réessayez.",
+  "confirmDelete": "Supprimer",
+  "cancel": "Annuler"
 }

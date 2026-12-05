@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:speaking_coach/api/api_client.dart';
 import 'package:speaking_coach/audio/player.dart';
@@ -87,5 +89,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(recorder.stops, 1);
     expect(find.byType(HelpSheet), findsNothing); // sheet closed
+  });
+
+  Widget sheetApp(http.Client client) => ProviderScope(
+    overrides: [
+      apiClientProvider.overrideWithValue(
+        ApiClient(baseUrl: 'http://x', token: () async => 't', client: client),
+      ),
+      clipRecorderProvider.overrideWithValue(_Recorder()),
+      audioQueueProvider.overrideWithValue(_Player()),
+    ],
+    child: MaterialApp(
+      locale: const Locale('fr'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      home: const Scaffold(body: HelpSheet(args: ConvArgs('s1'))),
+    ),
+  );
+
+  testWidgets('typed help is capped at 500 characters', (tester) async {
+    await tester.pumpWidget(
+      sheetApp(MockClient((_) async => http.Response('{}', 200))),
+    );
+    await tester.enterText(find.byType(TextField), 'a' * 600);
+    await tester.pump();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.maxLength, 500);
+    expect(field.controller!.text.length, 500);
+  });
+
+  testWidgets('422 bad_request on help says the question is too long', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      sheetApp(
+        MockClient(
+          (_) async => http.Response(
+            '{"error":"bad_request"}',
+            422,
+            headers: {'content-type': 'application/json'},
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Comment dire ?');
+    await tester.tap(find.text('Envoyer'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Question trop longue'), findsOneWidget);
   });
 }

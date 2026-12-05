@@ -498,6 +498,102 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Correctes : {correct} · À retravailler : {incorrect}'**
   String reviewDoneCounts(int correct, int incorrect);
+
+  /// No description provided for @limitDuration.
+  ///
+  /// In fr, this message translates to:
+  /// **'Temps écoulé'**
+  String get limitDuration;
+
+  /// No description provided for @limitTurns.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nombre maximum de tours atteint'**
+  String get limitTurns;
+
+  /// No description provided for @limitCost.
+  ///
+  /// In fr, this message translates to:
+  /// **'Limite de la séance atteinte'**
+  String get limitCost;
+
+  /// No description provided for @helpTooLong.
+  ///
+  /// In fr, this message translates to:
+  /// **'Question trop longue. Raccourcissez-la (500 caractères au maximum).'**
+  String get helpTooLong;
+
+  /// No description provided for @feedbackScoreOutOf.
+  ///
+  /// In fr, this message translates to:
+  /// **'{value}/100'**
+  String feedbackScoreOutOf(int value);
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réglages'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsTooltip.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réglages'**
+  String get settingsTooltip;
+
+  /// No description provided for @settingsPrivacyTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mes données'**
+  String get settingsPrivacyTitle;
+
+  /// No description provided for @deleteRecordings.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer mes enregistrements'**
+  String get deleteRecordings;
+
+  /// No description provided for @deleteRecordingsConfirm.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vos enregistrements audio seront supprimés. Vos textes et votre carnet restent.'**
+  String get deleteRecordingsConfirm;
+
+  /// No description provided for @deleteRecordingsDone.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =0{Aucun enregistrement à supprimer} =1{1 enregistrement supprimé} other{{count} enregistrements supprimés}}'**
+  String deleteRecordingsDone(int count);
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer mon compte'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountConfirm.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre compte, vos conversations, votre carnet et vos enregistrements seront supprimés définitivement.'**
+  String get deleteAccountConfirm;
+
+  /// No description provided for @deleteFailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'La suppression a échoué. Vérifiez votre connexion et réessayez.'**
+  String get deleteFailed;
+
+  /// No description provided for @confirmDelete.
+  ///
+  /// In fr, this message translates to:
+  /// **'Supprimer'**
+  String get confirmDelete;
+
+  /// No description provided for @cancel.
+  ///
+  /// In fr, this message translates to:
+  /// **'Annuler'**
+  String get cancel;
 }
 
 class _AppLocalizationsDelegate

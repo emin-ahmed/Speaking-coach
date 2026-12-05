@@ -237,4 +237,67 @@ class AppLocalizationsFr extends AppLocalizations {
   String reviewDoneCounts(int correct, int incorrect) {
     return 'Correctes : $correct · À retravailler : $incorrect';
   }
+
+  @override
+  String get limitDuration => 'Temps écoulé';
+
+  @override
+  String get limitTurns => 'Nombre maximum de tours atteint';
+
+  @override
+  String get limitCost => 'Limite de la séance atteinte';
+
+  @override
+  String get helpTooLong =>
+      'Question trop longue. Raccourcissez-la (500 caractères au maximum).';
+
+  @override
+  String feedbackScoreOutOf(int value) {
+    return '$value/100';
+  }
+
+  @override
+  String get settingsTitle => 'Réglages';
+
+  @override
+  String get settingsTooltip => 'Réglages';
+
+  @override
+  String get settingsPrivacyTitle => 'Mes données';
+
+  @override
+  String get deleteRecordings => 'Supprimer mes enregistrements';
+
+  @override
+  String get deleteRecordingsConfirm =>
+      'Vos enregistrements audio seront supprimés. Vos textes et votre carnet restent.';
+
+  @override
+  String deleteRecordingsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count enregistrements supprimés',
+      one: '1 enregistrement supprimé',
+      zero: 'Aucun enregistrement à supprimer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deleteAccount => 'Supprimer mon compte';
+
+  @override
+  String get deleteAccountConfirm =>
+      'Votre compte, vos conversations, votre carnet et vos enregistrements seront supprimés définitivement.';
+
+  @override
+  String get deleteFailed =>
+      'La suppression a échoué. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get confirmDelete => 'Supprimer';
+
+  @override
+  String get cancel => 'Annuler';
 }

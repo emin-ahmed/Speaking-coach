@@ -191,7 +191,7 @@ class _ScoreCard extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            '${value.round()}',
+            AppLocalizations.of(context).feedbackScoreOutOf(value.round()),
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           Text(label),

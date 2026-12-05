@@ -93,6 +93,27 @@ void main() {
     }
   });
 
+  test('session_limit carries its reason as a message', () {
+    for (final (reason, message) in [
+      ('duration', ConvMessage.limitDuration),
+      ('turns', ConvMessage.limitTurns),
+      ('cost', ConvMessage.limitCost),
+      (null, ConvMessage.limitCost),
+    ]) {
+      final s = reduce(
+        sending(),
+        Failed(ApiError(409, 'session_limit', reason)),
+      );
+      expect(s.phase, Phase.ended);
+      expect(s.message, message);
+    }
+    final ended = reduce(
+      sending(),
+      Failed(const ApiError(409, 'session_ended')),
+    );
+    expect(ended.message, isNull);
+  });
+
   test('TurnOk appends turns and plays', () {
     final s = reduce(
       sending(),

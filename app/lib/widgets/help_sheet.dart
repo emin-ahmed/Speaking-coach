@@ -64,6 +64,9 @@ class _HelpSheetState extends ConsumerState<HelpSheet> {
     if (e is ApiError && e.status == 409 && e.code == 'turn_in_progress') {
       return l10n.weakConnection;
     }
+    if (e is ApiError && e.status == 422 && e.code == 'bad_request') {
+      return l10n.helpTooLong;
+    }
     return l10n.coachUnavailable;
   }
 
@@ -99,10 +102,12 @@ class _HelpSheetState extends ConsumerState<HelpSheet> {
             enabled: !_sending,
             minLines: 1,
             maxLines: 4,
+            maxLength: 500,
             textDirection: TextDirection.rtl,
             decoration: InputDecoration(
               hintText: l10n.helpFieldHint,
               border: const OutlineInputBorder(),
+              counterText: '',
             ),
           ),
           if (_error != null)

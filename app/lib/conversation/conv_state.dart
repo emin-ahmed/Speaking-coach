@@ -9,6 +9,9 @@ enum ConvMessage {
   coachUnavailable,
   audioTooLong,
   micPermission,
+  limitDuration,
+  limitTurns,
+  limitCost,
 }
 
 class PendingClip {
@@ -127,12 +130,20 @@ ConvState _failed(ConvState s, Object e) {
         return _idle(s, ConvMessage.noSpeech);
       case (413, 'audio_too_long'):
         return _idle(s, ConvMessage.audioTooLong);
-      case (409, 'session_limit') || (409, 'session_ended'):
+      case (409, 'session_limit'):
+        return s.copyWith(phase: Phase.ended, message: _limitMessage(e.reason));
+      case (409, 'session_ended'):
         return s.copyWith(phase: Phase.ended);
     }
   }
   return _idle(s, ConvMessage.coachUnavailable);
 }
+
+ConvMessage _limitMessage(String? reason) => switch (reason) {
+  'duration' => ConvMessage.limitDuration,
+  'turns' => ConvMessage.limitTurns,
+  _ => ConvMessage.limitCost,
+};
 
 // Without a clip to resend there is nothing to retry: just report it.
 ConvState _weak(ConvState s) => s.pending == null

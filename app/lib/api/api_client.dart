@@ -27,6 +27,10 @@ class NetworkError implements Exception {
   String toString() => 'NetworkError($cause)';
 }
 
+/// `/end` and `POST /feedback` generate the report synchronously (an LLM call, then up to five
+/// speech syntheses): far slower than the usual call.
+const Duration longTimeout = Duration(seconds: 90);
+
 class ApiClient {
   ApiClient({
     required this.baseUrl,
@@ -47,14 +51,19 @@ class ApiClient {
     return {if (t != null) 'Authorization': 'Bearer $t', ...?extra};
   }
 
-  Future<Map<String, dynamic>> get(String path) async => _decode(
-    await _send(() async => _client.get(_uri(path), headers: await _headers())),
-  );
+  Future<Map<String, dynamic>> get(String path, {Duration? timeout}) async =>
+      _decode(
+        await _send(
+          () async => _client.get(_uri(path), headers: await _headers()),
+          timeout,
+        ),
+      );
 
   Future<Map<String, dynamic>> post(
-    String path, [
+    String path, {
     Map<String, dynamic>? body,
-  ]) async {
+    Duration? timeout,
+  }) async {
     final headers = await _headers({'Content-Type': 'application/json'});
     return _decode(
       await _send(
@@ -63,6 +72,7 @@ class ApiClient {
           headers: headers,
           body: body == null ? null : jsonEncode(body),
         ),
+        timeout,
       ),
     );
   }
@@ -89,17 +99,18 @@ class ApiClient {
     );
   }
 
-  Future<void> delete(String path) async {
-    _decode(
-      await _send(
-        () async => _client.delete(_uri(path), headers: await _headers()),
-      ),
-    );
-  }
+  Future<Map<String, dynamic>> delete(String path) async => _decode(
+    await _send(
+      () async => _client.delete(_uri(path), headers: await _headers()),
+    ),
+  );
 
-  Future<http.Response> _send(Future<http.Response> Function() call) async {
+  Future<http.Response> _send(
+    Future<http.Response> Function() call, [
+    Duration? override,
+  ]) async {
     try {
-      return await call().timeout(timeout);
+      return await call().timeout(override ?? timeout);
     } on SocketException catch (e) {
       throw NetworkError(e);
     } on TimeoutException catch (e) {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/auth.dart';
 
@@ -130,8 +131,21 @@ class FeedbackNotifier extends Notifier<FeedbackState> {
   Future<void> regenerate() async {
     final prev = state.result;
     state = FeedbackState(result: prev);
-    final r = await _call(() => ref.read(apiClientProvider).post(_path));
+    var notRetryable = false;
+    final r = await _call(() async {
+      try {
+        return await ref
+            .read(apiClientProvider)
+            .post(_path, timeout: longTimeout);
+      } on ApiError catch (e) {
+        // The server already produced it (our first request only timed out):
+        // read the result instead of failing again.
+        notRetryable = e.status == 409 && e.code == 'feedback_not_retryable';
+        rethrow;
+      }
+    });
     if (!ref.mounted) return;
+    if (notRetryable) return _load();
     if (r == null) {
       state = FeedbackState(result: prev, loading: false, error: true);
       return;

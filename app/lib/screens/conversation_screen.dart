@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../api/api_client.dart';
 import '../api/models.dart';
 import '../conversation/conv_notifier.dart';
 import '../auth/auth.dart';
@@ -95,6 +96,13 @@ class _LiveConversationState extends ConsumerState<_LiveConversation> {
         '?scenario=${Uri.encodeQueryComponent(widget.scenarioId)}',
         extra: result,
       );
+    } on NetworkError {
+      // The server may well have finished: the feedback screen loads (and
+      // polls) the result itself.
+      router.go(
+        '/session/${widget.args.sessionId}/feedback'
+        '?scenario=${Uri.encodeQueryComponent(widget.scenarioId)}',
+      );
     } catch (_) {
       if (mounted) setState(() => _endFailed = true);
     } finally {
@@ -136,6 +144,9 @@ class _LiveConversationState extends ConsumerState<_LiveConversation> {
     ConvMessage.coachUnavailable => l10n.coachUnavailable,
     ConvMessage.audioTooLong => l10n.audioTooLong,
     ConvMessage.micPermission => l10n.micPermission,
+    ConvMessage.limitDuration => l10n.limitDuration,
+    ConvMessage.limitTurns => l10n.limitTurns,
+    ConvMessage.limitCost => l10n.limitCost,
   };
 
   @override
@@ -148,6 +159,11 @@ class _LiveConversationState extends ConsumerState<_LiveConversation> {
     ref.listen(convProvider(args), (prev, next) {
       if (next.turns.length != prev?.turns.length) _scrollToEnd();
       if (prev?.phase != Phase.ended && next.phase == Phase.ended) {
+        final why = _messageText(l10n, next.message);
+        if (why != null) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(why)));
+        }
         _endSession();
       }
     });

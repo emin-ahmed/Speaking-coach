@@ -17,7 +17,7 @@ Future<SaveOutcome> savePhrase(ApiClient api, Turn turn) async {
   final text = savableText(turn);
   if (text == null) return SaveOutcome.failed;
   try {
-    await api.post('/mistakes', {'turn_id': turn.id, 'text': text});
+    await api.post('/mistakes', body: {'turn_id': turn.id, 'text': text});
     return SaveOutcome.saved;
   } on ApiError catch (e) {
     return e.status == 422 && e.code == 'bad_request'

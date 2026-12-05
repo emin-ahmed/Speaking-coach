@@ -74,4 +74,27 @@ void main() {
     final c = clientFor((_) async => throw http.ClientException('boom'));
     await expectLater(c.get('/me'), throwsA(isA<NetworkError>()));
   });
+
+  test('a per-call timeout overrides the client default', () async {
+    Future<http.Response> slow(http.Request _) async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      return json(200, '{"ok":true}');
+    }
+
+    final c = clientFor(slow, timeout: const Duration(milliseconds: 20));
+    await expectLater(c.post('/x'), throwsA(isA<NetworkError>()));
+    expect(await c.post('/x', timeout: const Duration(seconds: 2)), {
+      'ok': true,
+    });
+    expect(await c.get('/x', timeout: const Duration(seconds: 2)), {
+      'ok': true,
+    });
+  });
+
+  test('delete returns the decoded body', () async {
+    final c = clientFor((_) async => json(200, '{"deleted":3}'));
+    expect(await c.delete('/me/recordings'), {'deleted': 3});
+    final c2 = clientFor((_) async => http.Response('', 204));
+    expect(await c2.delete('/me'), isEmpty);
+  });
 }

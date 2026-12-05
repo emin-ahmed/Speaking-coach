@@ -41,8 +41,10 @@ void main() {
   late List<Map<String, dynamic>> getReplies;
   late Map<String, dynamic> postReply;
   late FakePlayer player;
+  String? postError;
 
   setUp(() {
+    postError = null;
     requests = [];
     getReplies = [];
     postReply = fb('feedback_ready');
@@ -74,6 +76,12 @@ void main() {
             },
             'turns': [],
           };
+        } else if (req.method == 'POST' && postError != null) {
+          return http.Response(
+            jsonEncode({'error': postError}),
+            409,
+            headers: {'content-type': 'application/json'},
+          );
         } else if (req.method == 'POST') {
           body = postReply;
         } else {
@@ -135,7 +143,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Fluidité'), findsOneWidget);
-    expect(find.text('72'), findsOneWidget);
+    expect(find.text('72/100'), findsOneWidget);
     expect(find.text('Prononciation'), findsNothing);
     expect(find.text('guichet'), findsOneWidget);
     expect(find.text('virement'), findsOneWidget);
@@ -154,6 +162,33 @@ void main() {
     expect(post.url.path, '/sessions/s1/feedback');
     expect(find.text('Je voudrais un café'), findsOneWidget);
     expect(find.text('Réessayer'), findsNothing);
+  });
+
+  testWidgets('409 feedback_not_retryable reloads the result with GET', (
+    tester,
+  ) async {
+    // The first "Réessayer" timed out client-side but the server succeeded.
+    postError = 'feedback_not_retryable';
+    getReplies = [
+      fb('feedback_ready', corrections: [corr(original: 'Je veux')]),
+    ];
+    await tester.pumpWidget(app(result(fb('feedback_failed'))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+    expect(requests.map((r) => '${r.method} ${r.url.path}'), [
+      'POST /sessions/s1/feedback',
+      'GET /sessions/s1/feedback',
+    ]);
+    expect(find.text('Je voudrais un café'), findsOneWidget);
+    expect(find.text('Réessayer'), findsNothing);
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(find.byType(Scaffold).first))
+            .errorGeneric,
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('polling stops once the feedback is ready', (tester) async {
