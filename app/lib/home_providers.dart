@@ -59,3 +59,17 @@ final scenariosProvider = FutureProvider.family<List<Scenario>, String>((
       .map((s) => Scenario.fromJson(s as Map<String, dynamic>))
       .toList();
 });
+
+/// Notebook list for a filter (`to_review`, `all`, `mastered`).
+final mistakesProvider = FutureProvider.autoDispose
+    .family<List<Mistake>, ({String filter, String language})>((
+      ref,
+      key,
+    ) async {
+      final res = await ref
+          .watch(apiClientProvider)
+          .get('/mistakes?filter=${key.filter}&language=${key.language}');
+      return (res['items'] as List)
+          .map((m) => Mistake.fromJson(m as Map<String, dynamic>))
+          .toList();
+    });

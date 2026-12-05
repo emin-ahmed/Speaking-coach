@@ -330,6 +330,174 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Retour à l\'accueil'**
   String get backHome;
+
+  /// No description provided for @feedbackFluency.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fluidité'**
+  String get feedbackFluency;
+
+  /// No description provided for @feedbackPronunciation.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prononciation'**
+  String get feedbackPronunciation;
+
+  /// No description provided for @feedbackNewWords.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouveaux mots'**
+  String get feedbackNewWords;
+
+  /// No description provided for @feedbackCorrectionsTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'À corriger'**
+  String get feedbackCorrectionsTitle;
+
+  /// No description provided for @feedbackNoCorrections.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune erreur à corriger, bravo !'**
+  String get feedbackNoCorrections;
+
+  /// No description provided for @feedbackPending.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le bilan est encore en préparation. Actualisez dans un instant.'**
+  String get feedbackPending;
+
+  /// No description provided for @feedbackFailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le bilan n\'a pas pu être préparé.'**
+  String get feedbackFailed;
+
+  /// No description provided for @feedbackRefresh.
+  ///
+  /// In fr, this message translates to:
+  /// **'Actualiser'**
+  String get feedbackRefresh;
+
+  /// No description provided for @practiceAgain.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pratiquer encore'**
+  String get practiceAgain;
+
+  /// No description provided for @playAudio.
+  ///
+  /// In fr, this message translates to:
+  /// **'Écouter'**
+  String get playAudio;
+
+  /// No description provided for @notebookTabToReview.
+  ///
+  /// In fr, this message translates to:
+  /// **'À revoir'**
+  String get notebookTabToReview;
+
+  /// No description provided for @notebookTabAll.
+  ///
+  /// In fr, this message translates to:
+  /// **'Toutes'**
+  String get notebookTabAll;
+
+  /// No description provided for @notebookTabMastered.
+  ///
+  /// In fr, this message translates to:
+  /// **'Maîtrisées'**
+  String get notebookTabMastered;
+
+  /// No description provided for @notebookEmptyToReview.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rien à revoir pour le moment.'**
+  String get notebookEmptyToReview;
+
+  /// No description provided for @notebookEmptyAll.
+  ///
+  /// In fr, this message translates to:
+  /// **'Votre carnet est vide.'**
+  String get notebookEmptyAll;
+
+  /// No description provided for @notebookEmptyMastered.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune phrase maîtrisée pour l\'instant.'**
+  String get notebookEmptyMastered;
+
+  /// No description provided for @savedToNotebook.
+  ///
+  /// In fr, this message translates to:
+  /// **'Enregistré dans le carnet'**
+  String get savedToNotebook;
+
+  /// No description provided for @saveTooLong.
+  ///
+  /// In fr, this message translates to:
+  /// **'Phrase trop longue pour le carnet.'**
+  String get saveTooLong;
+
+  /// No description provided for @saveFailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impossible d\'enregistrer la phrase.'**
+  String get saveFailed;
+
+  /// No description provided for @reviewEmpty.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rien à réviser'**
+  String get reviewEmpty;
+
+  /// No description provided for @reviewHoldToSay.
+  ///
+  /// In fr, this message translates to:
+  /// **'Maintenez le micro et dites la phrase'**
+  String get reviewHoldToSay;
+
+  /// No description provided for @reviewCorrect.
+  ///
+  /// In fr, this message translates to:
+  /// **'Correct !'**
+  String get reviewCorrect;
+
+  /// No description provided for @reviewIncorrect.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas tout à fait.'**
+  String get reviewIncorrect;
+
+  /// No description provided for @reviewHeard.
+  ///
+  /// In fr, this message translates to:
+  /// **'J\'ai entendu : {said}'**
+  String reviewHeard(String said);
+
+  /// No description provided for @reviewNext.
+  ///
+  /// In fr, this message translates to:
+  /// **'Suivant'**
+  String get reviewNext;
+
+  /// No description provided for @reviewProgress.
+  ///
+  /// In fr, this message translates to:
+  /// **'{current} / {total}'**
+  String reviewProgress(int current, int total);
+
+  /// No description provided for @reviewDoneTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Révision terminée'**
+  String get reviewDoneTitle;
+
+  /// No description provided for @reviewDoneCounts.
+  ///
+  /// In fr, this message translates to:
+  /// **'Correctes : {correct} · À retravailler : {incorrect}'**
+  String reviewDoneCounts(int correct, int incorrect);
 }
 
 class _AppLocalizationsDelegate

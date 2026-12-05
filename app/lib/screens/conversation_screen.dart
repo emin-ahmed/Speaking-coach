@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../api/models.dart';
 import '../conversation/conv_notifier.dart';
+import '../auth/auth.dart';
 import '../conversation/conv_state.dart';
+import '../conversation/save_phrase.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/help_sheet.dart';
 import '../widgets/mic_button.dart';
@@ -22,7 +24,10 @@ class ConversationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final start = this.start;
     if (start == null) return const _LostSession();
-    return _LiveConversation(args: ConvArgs(sessionId, start.turns));
+    return _LiveConversation(
+      args: ConvArgs(sessionId, start.turns),
+      scenarioId: start.session.scenarioId,
+    );
   }
 }
 
@@ -55,8 +60,9 @@ class _LostSession extends StatelessWidget {
 }
 
 class _LiveConversation extends ConsumerStatefulWidget {
-  const _LiveConversation({required this.args});
+  const _LiveConversation({required this.args, required this.scenarioId});
   final ConvArgs args;
+  final String scenarioId;
 
   @override
   ConsumerState<_LiveConversation> createState() => _LiveConversationState();
@@ -84,12 +90,31 @@ class _LiveConversationState extends ConsumerState<_LiveConversation> {
       final result = await ref
           .read(convProvider(widget.args).notifier)
           .endSession();
-      router.go('/session/${widget.args.sessionId}/feedback', extra: result);
+      router.go(
+        '/session/${widget.args.sessionId}/feedback'
+        '?scenario=${Uri.encodeQueryComponent(widget.scenarioId)}',
+        extra: result,
+      );
     } catch (_) {
       if (mounted) setState(() => _endFailed = true);
     } finally {
       if (mounted) setState(() => _ending = false);
     }
+  }
+
+  Future<void> _save(Turn turn) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final outcome = await savePhrase(ref.read(apiClientProvider), turn);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(switch (outcome) {
+          SaveOutcome.saved => l10n.savedToNotebook,
+          SaveOutcome.tooLong => l10n.saveTooLong,
+          SaveOutcome.failed => l10n.saveFailed,
+        }),
+      ),
+    );
   }
 
   void _scrollToEnd() {
@@ -154,7 +179,13 @@ class _LiveConversationState extends ConsumerState<_LiveConversation> {
                 controller: _scroll,
                 padding: const EdgeInsets.all(12),
                 children: [
-                  for (final t in state.turns) TurnBubble(turn: t),
+                  for (final t in state.turns)
+                    TurnBubble(
+                      turn: t,
+                      onLongPress: savableText(t) == null
+                          ? null
+                          : () => _save(t),
+                    ),
                   if (phase == Phase.sending)
                     Padding(
                       padding: const EdgeInsets.all(8),

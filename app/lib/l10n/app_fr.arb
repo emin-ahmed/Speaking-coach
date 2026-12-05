@@ -49,5 +49,60 @@
   "endingSession": "Préparation du bilan…",
   "endFailed": "Impossible de terminer la conversation. Vérifiez votre connexion.",
   "sessionLost": "Cette conversation n'est plus ouverte sur cet appareil.",
-  "backHome": "Retour à l'accueil"
+  "backHome": "Retour à l'accueil",
+  "feedbackFluency": "Fluidité",
+  "feedbackPronunciation": "Prononciation",
+  "feedbackNewWords": "Nouveaux mots",
+  "feedbackCorrectionsTitle": "À corriger",
+  "feedbackNoCorrections": "Aucune erreur à corriger, bravo !",
+  "feedbackPending": "Le bilan est encore en préparation. Actualisez dans un instant.",
+  "feedbackFailed": "Le bilan n'a pas pu être préparé.",
+  "feedbackRefresh": "Actualiser",
+  "practiceAgain": "Pratiquer encore",
+  "playAudio": "Écouter",
+  "notebookTabToReview": "À revoir",
+  "notebookTabAll": "Toutes",
+  "notebookTabMastered": "Maîtrisées",
+  "notebookEmptyToReview": "Rien à revoir pour le moment.",
+  "notebookEmptyAll": "Votre carnet est vide.",
+  "notebookEmptyMastered": "Aucune phrase maîtrisée pour l'instant.",
+  "savedToNotebook": "Enregistré dans le carnet",
+  "saveTooLong": "Phrase trop longue pour le carnet.",
+  "saveFailed": "Impossible d'enregistrer la phrase.",
+  "reviewEmpty": "Rien à réviser",
+  "reviewHoldToSay": "Maintenez le micro et dites la phrase",
+  "reviewCorrect": "Correct !",
+  "reviewIncorrect": "Pas tout à fait.",
+  "reviewHeard": "J'ai entendu : {said}",
+  "@reviewHeard": {
+    "placeholders": {
+      "said": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewNext": "Suivant",
+  "reviewProgress": "{current} / {total}",
+  "@reviewProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewDoneTitle": "Révision terminée",
+  "reviewDoneCounts": "Correctes : {correct} · À retravailler : {incorrect}",
+  "@reviewDoneCounts": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "incorrect": {
+        "type": "int"
+      }
+    }
+  }
 }

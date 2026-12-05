@@ -145,4 +145,96 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get backHome => 'Retour à l\'accueil';
+
+  @override
+  String get feedbackFluency => 'Fluidité';
+
+  @override
+  String get feedbackPronunciation => 'Prononciation';
+
+  @override
+  String get feedbackNewWords => 'Nouveaux mots';
+
+  @override
+  String get feedbackCorrectionsTitle => 'À corriger';
+
+  @override
+  String get feedbackNoCorrections => 'Aucune erreur à corriger, bravo !';
+
+  @override
+  String get feedbackPending =>
+      'Le bilan est encore en préparation. Actualisez dans un instant.';
+
+  @override
+  String get feedbackFailed => 'Le bilan n\'a pas pu être préparé.';
+
+  @override
+  String get feedbackRefresh => 'Actualiser';
+
+  @override
+  String get practiceAgain => 'Pratiquer encore';
+
+  @override
+  String get playAudio => 'Écouter';
+
+  @override
+  String get notebookTabToReview => 'À revoir';
+
+  @override
+  String get notebookTabAll => 'Toutes';
+
+  @override
+  String get notebookTabMastered => 'Maîtrisées';
+
+  @override
+  String get notebookEmptyToReview => 'Rien à revoir pour le moment.';
+
+  @override
+  String get notebookEmptyAll => 'Votre carnet est vide.';
+
+  @override
+  String get notebookEmptyMastered =>
+      'Aucune phrase maîtrisée pour l\'instant.';
+
+  @override
+  String get savedToNotebook => 'Enregistré dans le carnet';
+
+  @override
+  String get saveTooLong => 'Phrase trop longue pour le carnet.';
+
+  @override
+  String get saveFailed => 'Impossible d\'enregistrer la phrase.';
+
+  @override
+  String get reviewEmpty => 'Rien à réviser';
+
+  @override
+  String get reviewHoldToSay => 'Maintenez le micro et dites la phrase';
+
+  @override
+  String get reviewCorrect => 'Correct !';
+
+  @override
+  String get reviewIncorrect => 'Pas tout à fait.';
+
+  @override
+  String reviewHeard(String said) {
+    return 'J\'ai entendu : $said';
+  }
+
+  @override
+  String get reviewNext => 'Suivant';
+
+  @override
+  String reviewProgress(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String get reviewDoneTitle => 'Révision terminée';
+
+  @override
+  String reviewDoneCounts(int correct, int incorrect) {
+    return 'Correctes : $correct · À retravailler : $incorrect';
+  }
 }
