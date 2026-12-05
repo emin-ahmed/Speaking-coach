@@ -112,7 +112,7 @@ Read by `coach/config.py`. "Required" means the backend refuses to start without
     cd backend
     uv run pytest -q                  # unit + API tests (181 passed, 1 skipped at the time of writing)
     uv run pytest -m integration      # needs `docker compose up -d` (MinIO and the test DB)
-    RUN_LIVE=1 uv run pytest -m live  # calls the real Claude API; needs ANTHROPIC_API_KEY
+    RUN_LIVE=1 uv run pytest -m live  # real Claude API; test settings skip .env, so export ANTHROPIC_API_KEY in the shell (or ant auth login)
 
     cd app
     flutter analyze
