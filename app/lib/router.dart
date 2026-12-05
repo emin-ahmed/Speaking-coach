@@ -11,6 +11,7 @@ import 'screens/feedback_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/notebook_screen.dart';
 import 'screens/review_screen.dart';
+import 'screens/settings_screen.dart';
 
 /// Shown while the user is loading (or failed to load).
 class BootScreen extends ConsumerWidget {
@@ -93,6 +94,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/notebook', builder: (_, _) => const NotebookScreen()),
       GoRoute(path: '/review', builder: (_, _) => const ReviewScreen()),
+      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
     ],
   );
 });

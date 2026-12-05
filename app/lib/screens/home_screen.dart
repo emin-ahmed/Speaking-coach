@@ -25,6 +25,11 @@ class HomeScreen extends ConsumerWidget {
             tooltip: l10n.notebookLink,
             onPressed: () => context.push('/notebook'),
           ),
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: l10n.settingsTooltip,
+            onPressed: () => context.push('/settings'),
+          ),
         ],
       ),
       body: ListView(
