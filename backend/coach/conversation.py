@@ -4,8 +4,8 @@ import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, object_session
 
 from coach.ai.context import ConversationContext, TurnView
@@ -28,6 +28,8 @@ from coach.speech.audio import AudioError, to_wav16k, wav_seconds
 log = logging.getLogger("coach.conversation")
 
 MAX_UPLOAD_BYTES = 1_000_000
+LOCK_TIMEOUT = "20s"  # a waiter gives up (409 turn_in_progress) instead of exhausting the pool
+LOCK_NOT_AVAILABLE = "55P03"
 MAX_AUDIO_SECONDS = 60.0
 MAX_HELP_TEXT_CHARS = 500
 
@@ -107,12 +109,19 @@ def lock_session(db: Session, session_id: uuid.UUID) -> PracticeSession:
     Serializes turns per session: concurrent requests wait here, then see fresh state
     (turns, idx, ai_cost_usd).
     """
-    session = db.scalar(
-        select(PracticeSession)
-        .where(PracticeSession.id == session_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
+    db.execute(text(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'"))
+    try:
+        session = db.scalar(
+            select(PracticeSession)
+            .where(PracticeSession.id == session_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    except OperationalError as e:
+        if getattr(e.orig, "sqlstate", None) == LOCK_NOT_AVAILABLE:
+            db.rollback()
+            raise TurnInProgress from None
+        raise
     if session is None:
         raise NotFound
     return session

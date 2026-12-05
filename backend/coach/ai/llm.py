@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Protocol, TypeVar
 
 import anthropic
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from coach.ai import prompts
 from coach.ai.context import ConversationContext
@@ -15,6 +15,8 @@ T = TypeVar("T")
 HELP_PREFIX = "[Question d'aide en hassaniya/arabe]"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MAX_ITEMS = 5
+DEFAULT_TIMEOUT_S = 20.0  # per call; the provider call runs while the session row is locked
+FEEDBACK_TIMEOUT_S = 60.0
 
 
 @dataclass
@@ -69,6 +71,9 @@ def transcript_text(ctx: ConversationContext) -> str:
     return "\n".join(lines)
 
 
+_CLIENT_OPTS = {"timeout": anthropic.Timeout(DEFAULT_TIMEOUT_S, connect=5.0), "max_retries": 1}
+
+
 class ClaudeLLM:
     def __init__(self, settings: Settings, client: anthropic.Anthropic | None = None):
         self.settings = settings
@@ -80,7 +85,11 @@ class ClaudeLLM:
         # otherwise the SDK finds its own (environment variable or `ant auth login`).
         if self._client is None:
             key = self.settings.anthropic_api_key
-            self._client = anthropic.Anthropic(api_key=key) if key else anthropic.Anthropic()
+            self._client = (
+                anthropic.Anthropic(api_key=key, **_CLIENT_OPTS)
+                if key
+                else anthropic.Anthropic(**_CLIENT_OPTS)
+            )
         return self._client
 
     def _call(
@@ -91,25 +100,38 @@ class ClaudeLLM:
         messages: list[dict],
         effort: str,
         max_tokens: int = 4000,
+        timeout: float = DEFAULT_TIMEOUT_S,
     ) -> tuple[BaseModel, float]:
-        response = self.client.beta.messages.parse(
+        # messages.create + our own validation (not messages.parse): parse() validates the JSON
+        # inside the call, so a truncated or refused response would raise a bare pydantic
+        # ValidationError (whose message quotes the model text) before stop_reason is readable.
+        response = self.client.beta.messages.create(
             model=model,
             max_tokens=max_tokens,
-            output_config={"effort": effort},
+            output_config={
+                "effort": effort,
+                "format": {"type": "json_schema", "schema": anthropic.transform_schema(schema)},
+            },
             system=system,
             messages=messages,
-            output_format=schema,
             cache_control={"type": "ephemeral"},
+            timeout=timeout,
             **_fallback_kwargs(model),
         )
         if response.stop_reason == "refusal":
             raise LLMRefusal(f"{model} refused the request")
         if response.stop_reason == "max_tokens":
             raise LLMError(f"{model} output truncated (max_tokens)")
-        if response.parsed_output is None:
-            raise LLMError(f"{model} returned no parsable output")
+        text = "".join(b.text for b in response.content if b.type == "text")
+        try:
+            parsed = schema.model_validate_json(text)
+        except ValidationError as e:
+            # Never chain or log the error: its input_value is model output (learner phrases).
+            raise LLMError(
+                f"{model} returned invalid output ({e.error_count()} error(s))"
+            ) from None
         billed = response.model if response.model in MODEL_PRICES else model
-        return response.parsed_output, llm_cost(billed, response.usage)
+        return parsed, llm_cost(billed, response.usage)
 
     def coach_reply(self, ctx: ConversationContext) -> LLMResult[CoachReply]:
         value, cost = self._call(
@@ -155,6 +177,7 @@ class ClaudeLLM:
             [{"role": "user", "content": transcript_text(ctx)}],
             "medium",
             max_tokens=16000,
+            timeout=FEEDBACK_TIMEOUT_S,
         )
         value.corrections = value.corrections[:MAX_ITEMS]
         value.new_words = value.new_words[:MAX_ITEMS]

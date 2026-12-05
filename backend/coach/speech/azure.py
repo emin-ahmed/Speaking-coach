@@ -8,7 +8,7 @@ from coach.config import Settings
 from coach.speech.audio import wav_seconds
 from coach.speech.types import PronunciationScores, Transcript
 
-TIMEOUT = 30.0
+TIMEOUT = 15.0
 NO_SPEECH = {"NoMatch", "InitialSilenceTimeout"}
 
 

@@ -1,3 +1,4 @@
+import json
 import os
 from types import SimpleNamespace
 
@@ -14,11 +15,12 @@ class StubMessages:
         self.parsed, self.stop_reason, self.model = parsed, stop_reason, model
         self.calls: list[dict] = []
 
-    def parse(self, **kw):
+    def create(self, **kw):
         self.calls.append(kw)
+        parsed = self.parsed(kw) if callable(self.parsed) else self.parsed
         return SimpleNamespace(
             stop_reason=self.stop_reason,
-            parsed_output=self.parsed(kw) if callable(self.parsed) else self.parsed,
+            content=[SimpleNamespace(type="text", text=parsed.model_dump_json())] if parsed else [],
             usage=SimpleNamespace(
                 input_tokens=1000,
                 output_tokens=100,
@@ -48,13 +50,13 @@ def ctx():
 def test_models_routed_per_call():
     s = make_settings()
     outputs = {
-        CoachReply: CoachReply(reply="ok", scenario_complete=False),
-        HelpReply: HelpReply(explanation="e", phrase_to_try="p", invite="i"),
-        Hint: Hint(hint="h", gloss="g"),
-        Feedback: Feedback(corrections=[], new_words=[]),
-        PhraseGloss: PhraseGloss(gloss="g"),
+        "CoachReply": CoachReply(reply="ok", scenario_complete=False),
+        "HelpReply": HelpReply(explanation="e", phrase_to_try="p", invite="i"),
+        "Hint": Hint(hint="h", gloss="g"),
+        "Feedback": Feedback(corrections=[], new_words=[]),
+        "PhraseGloss": PhraseGloss(gloss="g"),
     }
-    client, m = stub_client(lambda kw: outputs[kw["output_format"]])
+    client, m = stub_client(lambda kw: outputs[kw["output_config"]["format"]["schema"]["title"]])
     llm = ClaudeLLM(s, client=client)
     llm.coach_reply(ctx())
     llm.help_reply(ctx(), "comment dire ?")
@@ -72,6 +74,7 @@ def test_models_routed_per_call():
         assert c["cache_control"] == {"type": "ephemeral"}
         assert "thinking" not in c
     assert [c["max_tokens"] for c in m.calls] == [4000, 4000, 4000, 16000, 4000]
+    assert [c["timeout"] for c in m.calls] == [20.0, 20.0, 20.0, 60.0, 20.0]
     assert [c["output_config"]["effort"] for c in m.calls] == ["low", "low", "low", "medium", "low"]
 
 
@@ -144,3 +147,85 @@ def test_client_falls_back_to_sdk_credentials_without_key(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-from-env")
     llm = ClaudeLLM(make_settings())
     assert llm.client.api_key == "sk-ant-from-env"
+
+
+# --- real SDK path: a real Messages API JSON served through httpx, no stub client -------------
+
+
+def _sdk_client(body: dict, status: int = 200, seen: list | None = None):
+    import anthropic
+    import httpx2 as httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if seen is not None:
+            seen.append(request)
+        return httpx.Response(status, json=body)
+
+    return anthropic.Anthropic(
+        api_key="sk-test", http_client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+
+
+def _message(text: str, stop_reason: str) -> dict:
+    return {
+        "id": "msg_1",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-haiku-5-5",
+        "content": [{"type": "text", "text": text}],
+        "stop_reason": stop_reason,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 10, "output_tokens": 4000},
+    }
+
+
+def test_real_sdk_truncated_json_raises_llm_error():
+    client = _sdk_client(_message('{"reply": "Bonjour, je voudr', "max_tokens"))
+    with pytest.raises(LLMError) as e:
+        ClaudeLLM(make_settings(), client=client).coach_reply(ctx())
+    assert not isinstance(e.value, LLMRefusal)
+    assert "voudr" not in str(e.value) and "voudr" not in repr(e.value.__cause__)
+
+
+def test_real_sdk_refusal_with_non_json_text_raises_refusal():
+    client = _sdk_client(_message("Je ne peux pas aider.", "refusal"))
+    with pytest.raises(LLMRefusal):
+        ClaudeLLM(make_settings(), client=client).coach_reply(ctx())
+
+
+def test_real_sdk_valid_reply_is_parsed_and_costed():
+    body = _message('{"reply": "Bonjour !", "scenario_complete": false}', "end_turn")
+    seen: list = []
+    r = ClaudeLLM(make_settings(), client=_sdk_client(body, seen=seen)).coach_reply(ctx())
+    assert r.value.reply == "Bonjour !"
+    assert r.cost_usd > 0
+    sent = json.loads(seen[0].content)
+    assert sent["output_config"]["format"]["type"] == "json_schema"
+    assert sent["output_config"]["effort"] == "low"
+
+
+def test_real_sdk_truncated_output_maps_to_503_on_turn_endpoint(client, user, clip, providers, db):
+    from tests.helpers import assert_nothing_stored, post_turn, start
+
+    started = start(client, user)["session"]
+    providers.llm = ClaudeLLM(
+        make_settings(), client=_sdk_client(_message('{"reply": "Bonj', "max_tokens"))
+    )
+    r = post_turn(client, user, started["id"], clip)
+    assert r.status_code == 503 and r.json() == {"error": "provider_unavailable"}
+    assert_nothing_stored(db, providers, started["id"], cost_before=started["ai_cost_usd"])
+
+
+def test_real_sdk_refusal_maps_to_502_on_turn_endpoint(client, user, clip, providers):
+    from tests.helpers import post_turn, start
+
+    started = start(client, user)["session"]
+    providers.llm = ClaudeLLM(make_settings(), client=_sdk_client(_message("Désolé.", "refusal")))
+    r = post_turn(client, user, started["id"], clip)
+    assert r.status_code == 502 and r.json() == {"error": "coach_unavailable"}
+
+
+def test_client_has_bounded_timeout_and_one_retry():
+    c = ClaudeLLM(make_settings(anthropic_api_key="sk-x")).client
+    assert c.max_retries == 1
+    assert c.timeout.read == 20 and c.timeout.connect == 5
